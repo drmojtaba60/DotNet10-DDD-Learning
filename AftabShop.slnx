@@ -9,7 +9,9 @@
     <Project Path="src/AftabShop.SharedKernel/AftabShop.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/AftabShop.Api.Tests/AftabShop.Api.Tests.csproj" />
     <Project Path="tests/AftabShop.Application.Tests/AftabShop.Application.Tests.csproj" />
+    <Project Path="tests/AftabShop.ArchitectureTests/AftabShop.ArchitectureTests.csproj" />
     <Project Path="tests/AftabShop.Catalog.Tests/AftabShop.Catalog.Tests.csproj" />
     <Project Path="tests/AftabShop.Domain.Tests/AftabShop.Domain.Tests.csproj" />
     <Project Path="tests/AftabShop.Infrastructure.Tests/AftabShop.Infrastructure.Tests.csproj" />

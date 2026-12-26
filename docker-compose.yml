@@ -1,0 +1,22 @@
+# اجرای پروژه با یک فرمان:  docker compose up --build
+services:
+  aftabshop-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: aftabshop-api:1.0
+    container_name: aftabshop-api
+    ports:
+      - "5080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # دو پایگاه‌داده = دو Bounded Context (در تولید می‌توان هر کدام را به سرور جدا برد)
+      ConnectionStrings__AftabShop: "Data Source=/data/aftabshop.db"
+      ConnectionStrings__AftabCatalog: "Data Source=/data/aftabshop-catalog.db"
+      Pricing__DiscountPercent: "10"
+    volumes:
+      - aftabshop-data:/data
+    restart: unless-stopped
+
+volumes:
+  aftabshop-data:

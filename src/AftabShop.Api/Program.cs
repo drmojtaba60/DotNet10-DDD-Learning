@@ -4,7 +4,6 @@ using AftabShop.Api.Http;
 using AftabShop.Application.Abstractions;
 using AftabShop.Application.Cqrs;
 using AftabShop.Domain.Ordering.Policies;
-using AftabShop.Application.Abstractions;
 using AftabShop.Catalog;
 using AftabShop.Catalog.Persistence;
 using AftabShop.Infrastructure.DependencyInjection;
