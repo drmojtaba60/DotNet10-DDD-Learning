@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>دوره‌ی DDD کدمحور در .NET 10 · کتاب مرجع</title>
-<meta name="description" content="مرجع کامل و آفلاین دوره‌ی DDD کدمحور در .NET 10 — نُه مرحله، از هسته‌ی دامنه تا تحویل">
+<meta name="description" content="مرجع کامل و آفلاین دوره‌ی DDD کدمحور در .NET 10 — ده مرحله، از هسته‌ی دامنه تا مدیریت محصولات">
 <style>:root{--accent:#6366f1;--accent2:#a855f7}
 :root{
   --bg:#f6f7fb; --bg2:#eef1f8; --card:#ffffff; --ink:#111827; --ink2:#374151; --muted:#6b7280;
@@ -236,14 +236,14 @@ footer.foot{border-top:1px solid var(--line); padding:26px 0 60px; color:var(--m
 </div></div>
 
 <header class="hero"><div class="wrap">
-  <div class="kicker">مرجع کامل دوره · ۹ مرحله · ۱۰۵ تست · .NET 10</div>
+  <div class="kicker">مرجع کامل دوره · ۱۰ مرحله · ۱۳۵ تست · .NET 10</div>
   <h1>DDD کدمحور در <span class="num">.NET&nbsp;10</span></h1>
-  <p class="lead">یک دوره‌ی کاملاً کدمحور: در نُه مرحله‌ی تجمعی، از یک پروژه‌ی دامنه‌ی بدون هیچ فریم‌ورک شروع می‌کنیم و به یک سامانه‌ی دو‌Bounded‌Context با Outbox، لایه‌ی مبدل، تست معماری و Docker می‌رسیم. هر مرحله یک مرجع مستقل و آفلاین دارد.</p>
+  <p class="lead">یک دوره‌ی کاملاً کدمحور: در ده مرحله‌ی تجمعی، از یک پروژه‌ی دامنه‌ی بدون هیچ فریم‌ورک شروع می‌کنیم و به یک سامانه‌ی دو‌Bounded‌Context با Outbox، لایه‌ی مبدل، تست معماری، مدیریت محصولات با JWT و Docker می‌رسیم. هر مرحله یک مرجع مستقل و آفلاین دارد.</p>
   <div class="stats">
     <div class="stat"><b>۹</b><span>مرحله‌ی تجمعی</span></div>
-    <div class="stat"><b>۱۰۵</b><span>تست خودکار</span></div>
+    <div class="stat"><b>۱۳۵</b><span>تست خودکار</span></div>
     <div class="stat"><b>۲۵</b><span>قانون DDD با شناسه</span></div>
-    <div class="stat"><b>31</b><span>منبع مرجع</span></div>
+    <div class="stat"><b>34</b><span>منبع مرجع</span></div>
   </div>
 </div></header>
 
@@ -271,8 +271,8 @@ footer.foot{border-top:1px solid var(--line); padding:26px 0 60px; color:var(--m
     </section>
 
     <section class="card" id="stages">
-      <h2 id="stages"><span class="ic">🗺</span>نُه مرحله</h2><p class="sub">هر کارت، یک مرجع کامل و مستقل است</p>
-      <div class="chipline"><span class="chip"><b>۰۱</b>۳۰ تست</span><span class="chip"><b>۰۲</b>۴۵ تست</span><span class="chip"><b>۰۳</b>۵۸ تست</span><span class="chip"><b>۰۴</b>۶۵ تست</span><span class="chip"><b>۰۵</b>۶۵ تست</span><span class="chip"><b>۰۶</b>۷۰ تست</span><span class="chip"><b>۰۷</b>۷۵ تست</span><span class="chip"><b>۰۸</b>۸۹ تست</span><span class="chip"><b>۰۹</b>۱۰۵ تست</span></div>
+      <h2 id="stages"><span class="ic">🗺</span>ده مرحله</h2><p class="sub">هر کارت، یک مرجع کامل و مستقل است</p>
+      <div class="chipline"><span class="chip"><b>۰۱</b>۳۰ تست</span><span class="chip"><b>۰۲</b>۴۵ تست</span><span class="chip"><b>۰۳</b>۵۸ تست</span><span class="chip"><b>۰۴</b>۶۵ تست</span><span class="chip"><b>۰۵</b>۶۵ تست</span><span class="chip"><b>۰۶</b>۷۰ تست</span><span class="chip"><b>۰۷</b>۷۵ تست</span><span class="chip"><b>۰۸</b>۸۹ تست</span><span class="chip"><b>۰۹</b>۱۰۵ تست</span><span class="chip"><b>۱۰</b>۱۳۵ تست</span></div>
       <div class="stagegrid"><a class="stagecard" href="01-domain-core.html" style="--accent:#6366f1;--accent2:#a855f7">
           <div class="num">۰۱</div>
           <div class="ttl">هسته‌ی دامنه</div>
@@ -327,6 +327,12 @@ footer.foot{border-top:1px solid var(--line); padding:26px 0 60px; color:var(--m
           <div class="focus">Architecture Tests · Integration Tests · Docker · CI</div>
           <p>قدم آخر: قواعد را از «توصیه» به «تست» تبدیل کنیم. تست‌های معماری، مرزها را قفل می‌کنند؛ تست‌های یکپارچه، سیم‌کشی واقعی را می‌آزمایند؛ و Docker + CI تضمین می‌کنند که این پروژه روی ماشین شما فقط کار نمی‌کند.</p>
           <div class="meta"><span>۱۰۵ تست</span><code dir="ltr">09-testing-and-delivery</code></div>
+        </a><a class="stagecard" href="10-catalog-management.html" style="--accent:#0ea5e9;--accent2:#6366f1">
+          <div class="num">۱۰</div>
+          <div class="ttl">مدیریت کاتالوگ و محصولات</div>
+          <div class="focus">Product Commands · Repository · JWT + Admin Policy</div>
+          <p>مدل کامل بود، اما راه ورود نداشت: هیچ‌کس نمی‌توانست کالایی ثبت کند یا قیمتش را عوض کند. این مرحله «سمت نوشتن» کاتالوگ را می‌سازد و آن را با یک مرز امنیتی واقعی — JWT و سیاست نقش Admin — باز می‌کند.</p>
+          <div class="meta"><span>۱۳۵ تست</span><code dir="ltr">10-catalog-management</code></div>
         </a></div>
     </section>
 
@@ -342,7 +348,7 @@ footer.foot{border-top:1px solid var(--line); padding:26px 0 60px; color:var(--m
 
     <section class="card" id="glossary">
       <h2 id="glossary"><span class="ic">🔤</span>واژه‌نامه فارسی ↔ کد</h2><p class="sub">تا در گفتگو و کد، یک کلمه برای یک مفهوم داشته باشیم</p>
-      <div class="tw"><table><thead><tr><th>فارسی</th><th>انگلیسی</th><th>در کد این دوره</th><th>مرحله</th></tr></thead><tbody><tr><td>ریشه‌ی تجمیع</td><td>Aggregate Root</td><td><code>Order</code>, <code>Product</code></td><td>۰۱</td></tr><tr><td>موجودیت</td><td>Entity</td><td><code>OrderLine</code></td><td>۰۱</td></tr><tr><td>شیء ارزشی</td><td>Value Object</td><td><code>Money</code>, <code>Quantity</code>, <code>Sku</code></td><td>۰۱</td></tr><tr><td>ناوردا</td><td>Invariant</td><td><code>InvariantViolationException</code></td><td>۰۱</td></tr><tr><td>قاعده‌ی کسب‌وکار</td><td>Business Rule</td><td><code>BusinessRule&lt;T&gt;</code>, <code>OrderPlacementRules</code></td><td>۰۲</td></tr><tr><td>سیاست</td><td>Policy / Strategy</td><td><code>IDiscountPolicy</code></td><td>۰۲</td></tr><tr><td>سرویس دامنه</td><td>Domain Service</td><td><code>OrderPricingService</code></td><td>۰۲</td></tr><tr><td>مورد استفاده</td><td>Use Case / Handler</td><td><code>PlaceOrderHandler</code></td><td>۰۳</td></tr><tr><td>پورت</td><td>Port</td><td><code>IUnitOfWork</code>, <code>IProductPriceProvider</code></td><td>۰۳</td></tr><tr><td>مخزن</td><td>Repository</td><td><code>IOrderRepository</code> / <code>EfOrderRepository</code></td><td>۰۳/۰۴</td></tr><tr><td>مدل خواندن</td><td>Read Model</td><td><code>OrderDetailsView</code></td><td>۰۶</td></tr><tr><td>رویداد یکپارچه‌سازی</td><td>Integration Event</td><td><code>OrderPlacedIntegrationEvent</code></td><td>۰۷</td></tr><tr><td>صندوق خروجی</td><td>Outbox</td><td><code>OutboxMessage</code>, <code>EfOutbox</code></td><td>۰۷</td></tr><tr><td>مرز محدود</td><td>Bounded Context</td><td><code>AftabShop.Catalog</code></td><td>۰۸</td></tr><tr><td>لایه‌ی مبدل</td><td>Anti-Corruption Layer</td><td><code>CatalogProductPriceProvider</code></td><td>۰۸</td></tr><tr><td>تکرارپذیری</td><td>Idempotency</td><td><code>ProcessedIntegrationEvents</code></td><td>۰۸</td></tr><tr><td>تست معماری</td><td>Architecture Test</td><td><code>ArchitectureRuleTests</code></td><td>۰۹</td></tr></tbody></table></div>
+      <div class="tw"><table><thead><tr><th>فارسی</th><th>انگلیسی</th><th>در کد این دوره</th><th>مرحله</th></tr></thead><tbody><tr><td>ریشه‌ی تجمیع</td><td>Aggregate Root</td><td><code>Order</code>, <code>Product</code></td><td>۰۱</td></tr><tr><td>موجودیت</td><td>Entity</td><td><code>OrderLine</code></td><td>۰۱</td></tr><tr><td>شیء ارزشی</td><td>Value Object</td><td><code>Money</code>, <code>Quantity</code>, <code>Sku</code></td><td>۰۱</td></tr><tr><td>ناوردا</td><td>Invariant</td><td><code>InvariantViolationException</code></td><td>۰۱</td></tr><tr><td>قاعده‌ی کسب‌وکار</td><td>Business Rule</td><td><code>BusinessRule&lt;T&gt;</code>, <code>OrderPlacementRules</code></td><td>۰۲</td></tr><tr><td>سیاست</td><td>Policy / Strategy</td><td><code>IDiscountPolicy</code></td><td>۰۲</td></tr><tr><td>سرویس دامنه</td><td>Domain Service</td><td><code>OrderPricingService</code></td><td>۰۲</td></tr><tr><td>مورد استفاده</td><td>Use Case / Handler</td><td><code>PlaceOrderHandler</code></td><td>۰۳</td></tr><tr><td>پورت</td><td>Port</td><td><code>IUnitOfWork</code>, <code>IProductPriceProvider</code></td><td>۰۳</td></tr><tr><td>مخزن</td><td>Repository</td><td><code>IOrderRepository</code> / <code>EfOrderRepository</code></td><td>۰۳/۰۴</td></tr><tr><td>مدل خواندن</td><td>Read Model</td><td><code>OrderDetailsView</code></td><td>۰۶</td></tr><tr><td>رویداد یکپارچه‌سازی</td><td>Integration Event</td><td><code>OrderPlacedIntegrationEvent</code></td><td>۰۷</td></tr><tr><td>صندوق خروجی</td><td>Outbox</td><td><code>OutboxMessage</code>, <code>EfOutbox</code></td><td>۰۷</td></tr><tr><td>مرز محدود</td><td>Bounded Context</td><td><code>AftabShop.Catalog</code></td><td>۰۸</td></tr><tr><td>لایه‌ی مبدل</td><td>Anti-Corruption Layer</td><td><code>CatalogProductPriceProvider</code></td><td>۰۸</td></tr><tr><td>تکرارپذیری</td><td>Idempotency</td><td><code>ProcessedIntegrationEvents</code></td><td>۰۸</td></tr><tr><td>تست معماری</td><td>Architecture Test</td><td><code>ArchitectureRuleTests</code></td><td>۰۹</td></tr><tr><td>فرمان مدیریتی</td><td>Product Command</td><td><code>RegisterProductCommand</code></td><td>۱۰</td></tr><tr><td>مخزن کالا</td><td>Product Repository</td><td><code>EfProductRepository</code></td><td>۱۰</td></tr><tr><td>توکن دسترسی</td><td>JWT Access Token</td><td><code>JwtTokenService</code></td><td>۱۰</td></tr><tr><td>سیاست مجوز</td><td>Authorization Policy</td><td>RequireAuthorization(&quot;Admin&quot;)</td><td>۱۰</td></tr></tbody></table></div>
       <p class="muted">قاعده: در گفتار فارسی، در کد انگلیسی. اگر مفهومی در این جدول نیست، یعنی هنوز در دوره معرفی نشده است.</p>
     </section>
 
@@ -439,6 +445,15 @@ footer.foot{border-top:1px solid var(--line); padding:26px 0 60px; color:var(--m
           <b>xUnit.net</b><div class="meta">مستندات رسمی</div>
           <a href="https://xunit.net/" target="_blank" rel="noopener">https://xunit.net/</a>
           <div class="why">چارچوب تست استفاده‌شده در همه‌ی مراحل.</div></div></div><div class="ref"><div class="n">31</div><div>
+          <b>RFC 7519 — JSON Web Token (JWT)</b><div class="meta">IETF — استاندارد</div>
+          <a href="https://datatracker.ietf.org/doc/html/rfc7519" target="_blank" rel="noopener">https://datatracker.ietf.org/doc/html/rfc7519</a>
+          <div class="why">ساختار توکن، ادعاهای استاندارد (sub/exp/iss/aud) و معنای امضا.</div></div></div><div class="ref"><div class="n">32</div><div>
+          <b>احراز هویت و مجوز در ASP.NET Core</b><div class="meta">Microsoft Learn</div>
+          <a href="https://learn.microsoft.com/aspnet/core/security/authentication/" target="_blank" rel="noopener">https://learn.microsoft.com/aspnet/core/security/authentication/</a>
+          <div class="why">JwtBearer، سیاست‌های مجوز (Policy) و ترتیب UseAuthentication/UseAuthorization.</div></div></div><div class="ref"><div class="n">33</div><div>
+          <b>پیکربندی JwtBearerHandler</b><div class="meta">Microsoft Learn</div>
+          <a href="https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication" target="_blank" rel="noopener">https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication</a>
+          <div class="why">TokenValidationParameters و نکته‌های ClockSkew و RoleClaimType.</div></div></div><div class="ref"><div class="n">34</div><div>
           <b>SQLite WAL & concurrency</b><div class="meta">SQLite Docs</div>
           <a href="https://www.sqlite.org/wal.html" target="_blank" rel="noopener">https://www.sqlite.org/wal.html</a>
           <div class="why">برای درک محدودیت‌های هم‌زمانی در نمونه‌ی این دوره.</div></div></div></div>
@@ -448,7 +463,7 @@ footer.foot{border-top:1px solid var(--line); padding:26px 0 60px; color:var(--m
       <h2 id="howto"><span class="ic">🛠</span>اجرای پروژه</h2><p class="sub">همین حالا، با سه فرمان</p>
       <div class="code"><div class="bar"><span class="f">terminal</span><button class="copy" data-act="copy">کپی</button></div><pre><code># <span class="n">۱</span>) تست همه‌ی مراحل (پروژه‌ی نهایی)
 cd stages/<span class="n">09</span>-testing-and-delivery
-dotnet test                       # <span class="n">۱۰۵</span> تست
+dotnet test                       # <span class="n">۱۳۵</span> تست
 
 # <span class="n">۲</span>) اجرای <span class="t">API</span>
 dotnet run --project src/<span class="t">AftabShop</span>.<span class="t">Api</span>

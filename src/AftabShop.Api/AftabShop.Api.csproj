@@ -7,7 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- مرحله ۱۰: احراز هویت JWT برای پایانه‌های مدیریتی -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.*" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <!-- پین صریح: نسخه‌ی گذرای JwtBearer یک آسیب‌پذیری شناخته‌شده (NU1903) دارد -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

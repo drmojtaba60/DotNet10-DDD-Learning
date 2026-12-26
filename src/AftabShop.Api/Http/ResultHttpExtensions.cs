@@ -20,6 +20,12 @@ public static class ResultHttpExtensions
     public static IResult ToHttpResult<TValue>(this Result<TValue> result, Func<TValue, IResult> onSuccess)
         => result.IsSuccess ? onSuccess(result.Value) : ToProblem(result.Error);
 
+    /// <summary>میان‌بر مرحله ۱۰: تبدیل مستقیم شکست به ProblemDetails، برای هندلرهای چندمرحله‌ای.</summary>
+    public static IResult ToProblem(this Result result) => ToProblem(result.Error);
+
+    /// <summary>همان میان‌بر برای نتیجه‌ی مقدار‌دار.</summary>
+    public static IResult ToProblem<TValue>(this Result<TValue> result) => ToProblem(result.Error);
+
     public static IResult ToProblem(Error error)
     {
         var statusCode = error.Type switch

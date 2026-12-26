@@ -420,6 +420,9 @@ REFS = {
  "bogard_vsa": ("Vertical Slice Architecture", "Jimmy Bogard", "https://jimmybogard.com/vertical-slice-architecture/", "جایگزین یا مکمل لایه‌بندی؛ چرا مرز بر اساس Feature هم معنا دارد."),
  "eventstorming": ("EventStorming", "Alberto Brandolini", "https://www.eventstorming.com/", "روش کشف دامنه و رویدادها پیش از نوشتن کد."),
  "xunit": ("xUnit.net", "مستندات رسمی", "https://xunit.net/", "چارچوب تست استفاده‌شده در همه‌ی مراحل."),
+ "rfc7519": ("RFC 7519 — JSON Web Token (JWT)", "IETF — استاندارد", "https://datatracker.ietf.org/doc/html/rfc7519", "ساختار توکن، ادعاهای استاندارد (sub/exp/iss/aud) و معنای امضا."),
+ "ms_auth": ("احراز هویت و مجوز در ASP.NET Core", "Microsoft Learn", "https://learn.microsoft.com/aspnet/core/security/authentication/", "JwtBearer، سیاست‌های مجوز (Policy) و ترتیب UseAuthentication/UseAuthorization."),
+ "ms_jwtbearer": ("پیکربندی JwtBearerHandler", "Microsoft Learn", "https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication", "TokenValidationParameters و نکته‌های ClockSkew و RoleClaimType."),
  "postgres_ddd": ("SQLite WAL & concurrency", "SQLite Docs", "https://www.sqlite.org/wal.html", "برای درک محدودیت‌های هم‌زمانی در نمونه‌ی این دوره."),
 }
 
@@ -2841,6 +2844,400 @@ STAGES.append({
  "refs": ["netarch", "ms_inttest", "ms_ef", "ms_net10", "ms_minimal", "evans", "vernon", "xunit"]
 })
 
+# ---------------------------------------------------------------- stage 10 snippets
+S10_REPO = """/// <summary>قرارداد مخزن کالا — فقط برای Aggregate Root، بدون IQueryable.</summary>
+public interface IProductRepository
+{
+    Task<Product?> FindAsync(ProductId id, CancellationToken cancellationToken = default);
+
+    /// قاعده‌ی یکتایی در دامنه است، ولی «چگونه پرسیده شود» کار مخزن است.
+    Task<bool> ExistsBySkuAsync(string sku, CancellationToken cancellationToken = default);
+
+    Task AddAsync(Product product, CancellationToken cancellationToken = default);
+}"""
+
+S10_HANDLER = """public sealed record RegisterProductCommand(
+    string Sku, string Title, decimal PriceAmount, string CurrencyCode, int InitialStock) : ICommand<Result<Guid>>;
+
+public sealed class RegisterProductHandler(
+    IProductRepository repository, ICatalogUnitOfWork unitOfWork, TimeProvider clock)
+    : ICommandHandler<RegisterProductCommand, Result<Guid>>
+{
+    public Task<Result<Guid>> HandleAsync(RegisterProductCommand command, CancellationToken cancellationToken = default)
+        => DomainErrorMapper.TryAsync(async () =>
+        {
+            var price = CatalogPrice.Create(command.PriceAmount, command.CurrencyCode);
+            var sku = command.Sku.Trim().ToUpperInvariant();
+
+            if (await repository.ExistsBySkuAsync(sku, cancellationToken))
+                return Result.Failure<Guid>(ProductErrors.DuplicateSku(sku));
+
+            var product = Product.Register(sku, command.Title, price, command.InitialStock, clock.GetUtcNow());
+
+            await repository.AddAsync(product, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return Result.Success(product.Id.Value);
+        });
+}"""
+
+S10_PRODUCT = """/// مرحله ۱۰: قاعده‌ی تازه — واحد پول کالا پس از ثبت عوض نمی‌شود.
+public void ChangePrice(CatalogPrice price, DateTimeOffset now)
+{
+    Guard.NotNull(price, nameof(price));
+
+    if (!string.Equals(Price.CurrencyCode, price.CurrencyCode, StringComparison.OrdinalIgnoreCase))
+        throw new BusinessRuleViolationException(
+            "product.currency_immutable",
+            $"واحد پول کالا ({Price.CurrencyCode}) قابل تغییر نیست؛ برای واحد پول دیگر کالای جدید ثبت کنید.");
+
+    if (Price == price) return;
+
+    Price = price;
+    Raise(new PriceChangedDomainEvent(Id, price.Amount, price.CurrencyCode, now));
+}
+
+/// شارژ انبار: خطاها از InvalidOperationException به استثناهای دامنه منتقل شدند
+/// تا در API به ۴۰۰/۴۰۹ ترجمه شوند، نه ۵۰۰.
+public void Restock(int quantity, DateTimeOffset now)
+{
+    if (quantity is < 1 or > MaxRestockPerOperation)
+        throw new InvariantViolationException("stock.restock_range", "...");
+
+    if (AvailableStock + quantity > MaxStock)
+        throw new BusinessRuleViolationException("stock.overflow", "...");
+
+    AvailableStock += quantity;
+    Raise(new StockReservedDomainEvent(Id, -quantity, AvailableStock, now));
+}"""
+
+S10_UOW = """public sealed class EfCatalogUnitOfWork(
+    CatalogDbContext dbContext, IDomainEventPublisher domainEventPublisher, ILogger<EfCatalogUnitOfWork> logger)
+    : ICatalogUnitOfWork
+{
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        // رویدادها را قبل از Save جمع می‌کنیم؛ چون پس از Save موجودیت‌ها پاک می‌شوند.
+        var domainEvents = dbContext.ChangeTracker.Entries<Product>()
+            .Select(entry => entry.Entity)
+            .OfType<IHasDomainEvents>()
+            .SelectMany(entity => entity.DomainEvents)
+            .ToList();
+
+        var affectedRows = await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (domainEvents.Count > 0)
+            await domainEventPublisher.PublishAsync(domainEvents, cancellationToken);   // پس از ذخیره
+
+        foreach (var entry in dbContext.ChangeTracker.Entries<Product>())
+            entry.Entity.ClearDomainEvents();
+
+        return affectedRows;
+    }
+}"""
+
+S10_AUTH = """// ۵) احراز هویت JWT + مجوز نقش‌محور
+var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+
+if (string.IsNullOrWhiteSpace(jwtOptions.SigningKey))
+{
+    // در تولید، برنامه بدون کلید بالا نمی‌آید: fail fast بهتر از اجرای ناامن است.
+    if (builder.Environment.IsProduction())
+        throw new InvalidOperationException("Auth:SigningKey تنظیم نشده است؛ ...");
+
+    jwtOptions.SigningKey = "aftabshop-development-only-signing-key-32bytes!";
+}
+
+if (Encoding.UTF8.GetByteCount(jwtOptions.SigningKey) < 32)
+    throw new InvalidOperationException("Auth:SigningKey باید حداقل ۳۲ بایت (۲۵۶ بیت) باشد.");
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options => options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,      ValidIssuer = jwtOptions.Issuer,
+        ValidateAudience = true,    ValidAudience = jwtOptions.Audience,
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey)),
+        ValidateLifetime = true,               // توکن منقضی، مرده است
+        ClockSkew = TimeSpan.FromSeconds(30),  // تحمل کوچک برای اختلاف ساعت
+        RoleClaimType = ClaimTypes.Role,
+    });
+
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy(CatalogEndpoints.AdminPolicy, policy => policy.RequireRole("Admin")));
+
+app.UseAuthentication();   // اول شناخت هویت
+app.UseAuthorization();    // بعد تصمیم مجوز"""
+
+S10_ENDPOINTS = """var management = app.MapGroup("/api/products")
+    .WithTags("مدیریت کاتالوگ")
+    .RequireAuthorization(AdminPolicy);          // سیاست واحد: نقش Admin
+
+management.MapPost("/", async (
+        RegisterProductRequest request, ICatalogApi catalogApi, CancellationToken cancellationToken) =>
+    {
+        var result = await catalogApi.RegisterAsync(
+            new RegisterProductInput(request.Sku, request.Title, request.PriceAmount,
+                request.CurrencyCode, request.InitialStock),
+            cancellationToken);
+
+        return result.ToHttpResult(productId => Results.Created($"/api/products/{productId}", new { productId }));
+    })
+    .WithName("RegisterProduct");
+
+management.MapPost("/{productId:guid}/restock", async (
+        Guid productId, RestockProductRequest request, ICatalogApi catalogApi, CancellationToken cancellationToken) =>
+    {
+        var result = await catalogApi.RestockAsync(productId, request.Quantity, cancellationToken);
+        return result.ToHttpResult(availableStock => Results.Ok(new { productId, availableStock }));
+    })
+    .WithName("RestockProduct");"""
+
+S10_TESTHOST = """foreach (var type in typeof(ICatalogUnitOfWork).Assembly.GetTypes()
+             .Where(type => type is { IsClass: true, IsAbstract: false } && !type.IsGenericTypeDefinition))
+{
+    foreach (var serviceType in type.GetInterfaces().Where(IsPipelineContract))
+        services.AddScoped(serviceType, type);        // همان اسکن DI واقعی
+}
+
+[Fact]
+public async Task رویدادهای_دامنه_پس_از_ذخیره_منتشر_و_سپس_پاک_می‌شوند()
+{
+    using var host = new CatalogTestHost();
+    var productId = await host.SeedProductAsync();
+    Assert.Single(host.Publisher.Published.OfType<ProductRegisteredDomainEvent>());
+
+    await host.Api.ChangePriceAsync(productId, 500_000m, "IRR");
+    await host.Api.DeactivateAsync(productId);
+
+    Assert.Single(host.Publisher.Published.OfType<PriceChangedDomainEvent>());
+    Assert.Single(host.Publisher.Published.OfType<ProductDeactivatedDomainEvent>());
+}"""
+
+S10_SECURITY = """[Theory]
+[InlineData("Admin",    HttpStatusCode.Created)]
+[InlineData("Customer", HttpStatusCode.Forbidden)]
+public async Task فقط_مدیر_می_تواند_کالا_ثبت_کند(string role, HttpStatusCode expected)
+{
+    var client = CreateClient(await GetTokenAsync(role));
+
+    var response = await client.PostAsJsonAsync("/api/products", NewProduct($"SEC-{Guid.NewGuid():N}"[..12]));
+
+    Assert.Equal(expected, response.StatusCode);
+}
+
+[Fact]
+public async Task بدون_توکن_۴۰۱_و_با_توکن_منقضی_هم_۴۰۱()
+{
+    var anonymous = CreateClient(token: null);
+    Assert.Equal(HttpStatusCode.Unauthorized,
+        (await anonymous.PostAsJsonAsync("/api/products", NewProduct("SEC-ANON"))).StatusCode);
+
+    var options = factory.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
+    var expired = CreateToken(options.SigningKey, DateTime.UtcNow.AddMinutes(-10));
+
+    Assert.Equal(HttpStatusCode.Unauthorized,
+        (await CreateClient(expired).PostAsJsonAsync("/api/products", NewProduct("SEC-OLD"))).StatusCode);
+}"""
+
+STAGES.append({
+ "n": "10", "num": "۱۰", "slug": "catalog-management", "folder": "10-catalog-management",
+ "title": "مدیریت کاتالوگ و محصولات", "focus": "Product Commands · Repository · JWT + Admin Policy",
+ "accent": "#0ea5e9", "accent2": "#6366f1",
+ "tagline": "مدل کامل بود، اما راه ورود نداشت: هیچ‌کس نمی‌توانست کالایی ثبت کند یا قیمتش را عوض کند. این مرحله «سمت نوشتن» کاتالوگ را می‌سازد و آن را با یک مرز امنیتی واقعی — JWT و سیاست نقش Admin — باز می‌کند.",
+ "stats": [("۱۳۵", "تست خودکار"), ("۶", "فرمان مدیریتی"), ("۹", "پایانه‌ی کاتالوگ"), ("۱", "سیاست امنیتی")],
+ "overview": [
+  "در پایان مرحله ۰۹ پروژه ۱۰۵ تست سبز داشت و هیچ‌کس نمی‌توانست موجودی یک کتاب را یک عدد زیاد کند. علتش روشن است: کاتالوگ فقط <b>قرارداد خواندن</b> داشت. <code class='i'>Product</code> کامل بود، ولی هیچ فرمانی، هیچ مخزنی و هیچ پایانه‌ای به آن نمی‌رسید. Aggregate‌ای که use case ندارد، کد مرده‌ی گران‌قیمت است.",
+  "این مرحله ابتدا <b>سمت نوشتن</b> را کامل می‌کند: <code class='i'>IProductRepository</code>، <code class='i'>ICatalogUnitOfWork</code>، شش فرمان با اعتبارسنج و کد خطای ماشین‌خوان، و دو رویداد دامنه‌ی درست به‌جای یک رویداد تقلبی. سپس شکاف دوم را می‌بندد: بدون احراز هویت، «مدیریت محصول» یعنی هر کسی با <code class='i'>curl</code> می‌تواند قیمت‌ها را عوض کند.",
+  "مرز امنیتی با <b>JWT و سیاست <code class='i'>Admin</code></b> ساخته می‌شود: خواندن عمومی می‌ماند، نوشتن به نقش مدیر محدود می‌شود، و پایانه‌ی صدور توکن توسعه <b>فقط در محیط Development</b> سیم‌کشی می‌شود. نتیجه: ۱۳۵ تست سبز، از ناوردای دامنه تا ۴۰۱/۴۰۳/۴۰۹ در لبه‌ی HTTP."
+ ],
+ "built": [
+  "<b><code class='i'>Domain/Product.cs</code></b>: ناورداهای تازه (طول کد کالا، سقف انبار ۱٬۰۰۰٬۰۰۰، تغییرناپذیری واحد پول) + <code class='i'>ChangeTitle</code>, <code class='i'>Activate</code>, <code class='i'>Deactivate(now)</code> که تکرارش بی‌اثر است.",
+  "<b>رویدادهای درست:</b> <code class='i'>ProductRegisteredDomainEvent</code> جای <code class='i'>StockReservedDomainEvent(…, 0, …)</code> تقلبی، و <code class='i'>ProductDeactivatedDomainEvent</code>.",
+  "<b><code class='i'>IProductRepository</code> + <code class='i'>EfProductRepository</code></b>: سه متد معنادار، بدون افشای <code class='i'>IQueryable</code>.",
+  "<b><code class='i'>ICatalogUnitOfWork</code> + <code class='i'>EfCatalogUnitOfWork</code></b>: ذخیره، بعد انتشار رویداد دامنه، بعد پاک‌سازی — بدون Outbox و با دلیل مستند.",
+  "<b>۶ فرمان مدیریتی</b>: ثبت، تغییر قیمت، تغییر عنوان، شارژ انبار، خروج از فروش، بازگشت به فروش — هر کدام با <code class='i'>IRequestValidator</code> و کد خطای یکتا.",
+  "<b><code class='i'>ICatalogApi</code> نوشتنی</b>: قرارداد عمومی ماژول حالا با <code class='i'>Result</code> کار می‌کند تا لبه‌ی HTTP بدون <code class='i'>try/catch</code> پاسخ بسازد.",
+  "<b>احراز هویت JWT</b>: <code class='i'>JwtOptions</code>, <code class='i'>JwtTokenService</code>, <code class='i'>AddJwtBearer</code>, سیاست <code class='i'>Admin</code> و پایانه‌ی <code class='i'>/api/auth/dev-token</code> فقط برای Development.",
+  "<b>۹ پایانه‌ی کاتالوگ</b>: سه پایانه‌ی خواندن عمومی (فهرست، جزئیات، موجودی) و شش پایانه‌ی مدیریتی در گروه <code class='i'>RequireAuthorization(\"Admin\")</code>.",
+  "<b>۲۷ تست تازه</b>: کاتالوگ ۱۴ → ۳۴، API ۶ → ۱۶ (۴۰۱ بدون توکن، ۴۰۳ با نقش مشتری، ۴۰۱ با توکن جعلی و منقضی)."
+ ],
+ "keywords": [
+  ("سمت نوشتن", "Write Side", "فرمان‌هایی که مدل را تغییر می‌دهند؛ مکمل مسیر خواندن.", "قابلیت، یعنی فرمان + مرز + مجوز + تست.", "vernon"),
+  ("فرمان", "Command", "قصد تغییر وضعیت، همراه با اعتبارسنج شکل ورودی.", "بدون Command، Aggregate فقط یک نمایش است.", "fowler_cqrs"),
+  ("مخزن کالا", "IProductRepository", "قرارداد دامنه برای بارگذاری و افزودن Aggregate کالا.", "دامنه می‌گوید «چه می‌خواهم»، زیرساخت می‌گوید «چگونه».", "vernon"),
+  ("واحد کار کاتالوگ", "ICatalogUnitOfWork", "مرز تراکنش و انتشار رویداد، مخصوص همین BC.", "هر BC، مرز تراکنش خودش را دارد.", "richardson_dbper"),
+  ("ناوردا", "Invariant", "قاعده‌ای که در هر لحظه باید برقرار باشد (سقف انبار، یکتایی کد).", "ناوردا در دامنه، شکل ورودی در اعتبارسنج.", "evans"),
+  ("تعارض", "Conflict (409)", "شکستن قاعده‌ی کسب‌وکار به‌خاطر وضعیت فعلی.", "«موجودی از سقف بیشتر می‌شود» خطای کاربر است، نه خطای سرور.", "khorikov"),
+  ("توکن دسترسی", "Access Token (JWT)", "توکن امضاشده با هویت، نقش و انقضا.", "کلید ثابت هویت ندارد؛ توکن دارد.", "rfc7519"),
+  ("سیاست مجوز", "Authorization Policy", "قاعده‌ی دسترسی به‌صورت یک نام (مثل Admin).", "تصمیم دسترسی یک‌جا، نه در هر پایانه.", "ms_auth"),
+  ("نقش", "Role Claim", "ادعای امضاشده در توکن که نقش کاربر را می‌گوید.", "نقش را نمی‌توان با پارامتر درخواست جعل کرد.", "ms_jwtbearer"),
+  ("شکست سریع", "Fail Fast", "برنامه در Production بدون کلید امضا بالا نمی‌آید.", "اجرای ناامن، بدتر از اجرا نشدن است.", "ms_di")
+ ],
+ "applied_rules": [
+  ("R-01", "زبان فراگیر: Deactivate / Activate / Restock — نه SetActive(false)", None),
+  ("R-03", "همه‌ی گذارها متد Aggregate‌اند؛ هندلر فقط بارگذاری، تصمیم، ذخیره", None),
+  ("R-08", "ناورداهای تازه: سقف انبار، طول کد کالا، یکتایی SKU، تغییرناپذیری واحد پول", None),
+  ("R-11", "IProductRepository فقط برای Aggregate Root، نه برای اجزای درونی", None),
+  ("R-12", "FindAsync / ExistsBySkuAsync / AddAsync — بدون افشای IQueryable", None),
+  ("R-14", "رویداد دامنه‌ی کاتالوگ درون‌پروسه‌ای می‌ماند؛ رویداد یکپارچه جای دیگری است", None),
+  ("R-17", "«واحد پول عوض نمی‌شود» در Product است، نه در Handler", None),
+  ("R-19", "پایانه‌ها فقط ICatalogApi را می‌بینند؛ Commandها در ماژول می‌مانند", None),
+  ("R-22", "خطاهای قابل انتظار با Result تا لبه‌ی HTTP: ۴۰۴/۴۰۹ به‌جای try/catch", None),
+  ("R-23", "TimeProvider در همه‌ی هندلرهای تازه؛ تست‌ها با ساعت ثابت", None),
+  ("R-24", "۳ تست دامنه‌ی تازه بدون دیتابیس و بدون DI", None),
+  ("R-25", "مرز امنیتی و مرز ماژول با ۵۰ تست کاتالوگ/API قفل شده است", None)
+ ],
+ "topics": [
+  ("write", "✍️", "مدل کامل، بدون راه ورود", "از ناوردا تا فرمان",
+   "<p>مرحله ۰۸ کاتالوگ را به یک BC مستقل تبدیل کرد، اما فقط درِ خواندن داشت. بستن این شکاف سه تصمیم دارد: فرمان‌ها درون ماژول بمانند، مخزن فقط برای Aggregate Root باشد، و واحد کار، مرز انتشار رویداد را نگه دارد.</p>"
+   + code_block(S10_REPO, "src/AftabShop.Catalog/Domain/IProductRepository.cs")
+   + code_block(S10_HANDLER, "src/AftabShop.Catalog/Application/Products/RegisterProduct/RegisterProduct.cs")
+   + table(["تصمیم", "چرا"], [
+      ["فرمان داخل ماژول", "قرارداد عمومی پایدار می‌ماند؛ جزئیات آزادانه تغییر می‌کند"],
+      ["مخزن بدون <code>IQueryable</code>", "مدل دامنه به مدل دیتابیس گره نمی‌خورد"],
+      ["یکتایی SKU در دامنه/use case", "«چگونه پرسیده شود» کار مخزن است، «که یکتاست» کار دامنه"],
+      ["<code>Result</code> در قرارداد عمومی", "لبه‌ی HTTP بدون استثنا و بدون دانش دامنه پاسخ می‌سازد"]
+     ])
+   + callout("good", "بدهی پرداخت‌شده",
+     "<p><code class='i'>Restock</code> قبلاً <code class='i'>InvalidOperationException</code> پرتاب می‌کرد؛ هیچ نگاشتی به <code class='i'>Error</code> نداشت، پس در API به <b>۵۰۰</b> تبدیل می‌شد. حالا <code class='i'>InvariantViolationException</code> ⇒ ۴۰۰ و <code class='i'>BusinessRuleViolationException</code> ⇒ ۴۰۹.</p>")
+  ),
+  ("invariants", "🧱", "ناورداهای تازه و قاعده‌ی تغییرناپذیری واحد پول", "قاعده در دامنه، نه در Handler",
+   "<p>هر قاعده‌ای که به <b>وضعیت فعلی</b> Aggregate وابسته است، جای‌اش دامنه است. اعتبارسنج لایه‌ی اپلیکیشن فقط شکل ورودی را می‌بیند (منفی نبودن، سه‌حرفی بودن کد پول).</p>"
+   + code_block(S10_PRODUCT, "src/AftabShop.Catalog/Domain/Product.cs")
+   + table(["کد خطا", "نوع استثنا", "HTTP"], [
+      ["<code>stock.restock_range</code>", "InvariantViolationException", "۴۰۰"],
+      ["<code>stock.overflow</code>", "BusinessRuleViolationException", "۴۰۹"],
+      ["<code>product.currency_immutable</code>", "BusinessRuleViolationException", "۴۰۹"],
+      ["<code>product.sku_exists</code>", "Error.Conflict", "۴۰۹"],
+      ["<code>product.not_found</code>", "Error.NotFound", "۴۰۴"]
+     ])
+   + callout("warn", "چرا واحد پول تغییر نمی‌کند؟",
+     "<p>سفارش‌های قبلی با قیمت و واحد پول قدیم ثبت شده‌اند. عوض‌کردن واحد پول یعنی بازنویسی تاریخ. در DDD این یک ناوردای Aggregate است، نه یک تصمیم UI: برای واحد پول دیگر، کالای جدید ثبت می‌شود.</p>")
+  ),
+  ("uow", "🔁", "واحد کار کاتالوگ: ذخیره، بعد انتشار", "و چرا این‌جا Outbox نداریم",
+   "<p>الگوی مرحله ۰۴ تکرار می‌شود، با یک تفاوت آگاهانه: این‌جا Outbox نیست. دلیلش پیامد است، نه تنبلی — از دست رفتن «تغییر قیمت» با از دست رفتن «سفارش ثبت‌شده» یکی نیست.</p>"
+   + code_block(S10_UOW, "src/AftabShop.Catalog/Persistence/EfCatalogUnitOfWork.cs")
+   + table(["مرحله", "چه چیزی تضمین می‌شود"], [
+      ["جمع‌آوری رویدادها پیش از <code>Save</code>", "رویدادهای <code>Save</code> نشده از دست نمی‌روند"],
+      ["<code>SaveChanges</code>", "تغییر و رویداد در یک تراکنش می‌مانند"],
+      ["انتشار پس از ذخیره", "مصرف‌کننده خبری نمی‌گیرد که ثبت نشده است"],
+      ["<code>ClearDomainEvents</code>", "ذخیره‌ی بعدی رویدادهای قدیمی را تکرار نمی‌کند"]
+     ])
+   + callout("info", "درس اصلی",
+     "<p>الگو را در هر مرزی که سود دارد تکرار می‌کنیم؛ یک «الگوی مرکزی مشترک» نمی‌سازیم که همه‌ی BCها به آن وابسته شوند. اگر روزی BC دیگری به تغییر قیمت وابسته شد، همان جدول Outbox و همان At-least-once این‌جا هم تکرار می‌شود.</p>")
+  ),
+  ("auth", "🔐", "JWT و سیاست نقش Admin", "چرا کلید ثابت در هدر کافی نیست",
+   "<p>بدون احراز هویت، «مدیریت محصول» یعنی هر کسی با <code class='i'>curl</code> قیمت‌ها را عوض می‌کند. کلید ثابت در هدر هویت ندارد: نمی‌فهمیم چه کسی، با چه نقشی، تا کِی.</p>"
+   + code_block(S10_AUTH, "src/AftabShop.Api/Program.cs")
+   + table(["کلید ثابت در هدر", "JWT"], [
+      ["هویت معلوم نیست", "هویت (<code>sub</code>, <code>name</code>) همراه توکن است"],
+      ["نقش، پارامتر درخواست است", "نقش، ادعای امضاشده است"],
+      ["لغو = عوض‌کردن کلید و شکستن همه", "انقضا (<code>exp</code>) بخشی از اعتبارسنجی است"],
+      ["نیاز به مقایسه‌ی مکرر با دیتابیس", "بی‌حالت (stateless) و بدون I/O"]
+     ])
+   + code_block(S10_ENDPOINTS, "src/AftabShop.Api/Endpoints/CatalogEndpoints.cs")
+   + callout("warn", "پایانه‌ی توکن توسعه",
+     "<p><code class='i'>POST /api/auth/dev-token</code> با هدر <code class='i'>X-Dev-Key</code> توکن می‌دهد. برای آموزش و تست لازم است، ولی در تولید یعنی «هر کسی می‌تواند Admin شود». به همین دلیل سیم‌کشی‌اش مشروط به <code class='i'>IsDevelopment()</code> است و کلیدش در <code class='i'>appsettings.Development.json</code> می‌نشیند، نه در کد. در تولید، IdP واقعی جای <code class='i'>JwtTokenService</code> را می‌گیرد.</p>")
+  ),
+  ("endpoints", "🚏", "پایانه‌های مدیریتی", "مسیر، متد و کد وضعیت",
+   "<p>خواندن عمومی می‌ماند، نوشتن محدود به نقش مدیر می‌شود. دو انتخاب طراحی که ارزش توضیح دارند: <code class='i'>PATCH</code> به‌جای <code class='i'>PUT</code>، و <code class='i'>POST …/deactivate</code> به‌جای <code class='i'>PATCH { isActive }</code>.</p>"
+   + table(["متد و مسیر", "دسترسی", "موفق", "خطا"], [
+      ["<code>GET /api/products</code>", "عمومی", "۲۰۰", "—"],
+      ["<code>GET /api/products/{id}</code>", "عمومی", "۲۰۰", "۴۰۴"],
+      ["<code>GET /api/products/{id}/stock</code>", "عمومی", "۲۰۰", "—"],
+      ["<code>GET /api/products/manage</code>", "Admin", "۲۰۰", "۴۰۱/۴۰۳"],
+      ["<code>POST /api/products</code>", "Admin", "۲۰۱ + Location", "۴۰۰، ۴۰۹"],
+      ["<code>PATCH /api/products/{id}</code>", "Admin", "۲۰۴", "۴۰۰، ۴۰۴، ۴۰۹"],
+      ["<code>POST /api/products/{id}/restock</code>", "Admin", "۲۰۰", "۴۰۰، ۴۰۴، ۴۰۹"],
+      ["<code>POST /api/products/{id}/deactivate</code>", "Admin", "۲۰۴", "۴۰۴"],
+      ["<code>POST /api/products/{id}/activate</code>", "Admin", "۲۰۴", "۴۰۴"]
+     ])
+   + callout("good", "چرا گذار، نه پرچم؟",
+     "<p><code class='i'>isActive: false</code> یک پرچم است؛ <code class='i'>deactivate</code> یک قصد کسب‌وکار با مجوز، پیامد و رویداد جداگانه. همان درس مرحله ۰۳ درباره‌ی وضعیت سفارش، این‌بار روی کالا.</p>")
+  ),
+  ("tests", "🧪", "تست‌ها: ۱۰۵ → ۱۳۵", "از ناوردا تا مرز امنیتی",
+   "<p>تست هندلر با <code class='i'>new RegisterProductHandler(fakeRepo, fakeUow)</code> زنجیره را نمی‌آزماید: اگر هندلر در DI ثبت نشود، همه سبز می‌مانند و برنامه در اجرا می‌شکند. پس بستر تست، همان اسکن DI واقعی را تکرار می‌کند.</p>"
+   + code_block(S10_TESTHOST, "tests/AftabShop.Catalog.Tests/CatalogTestHost.cs · ProductManagementTests.cs")
+   + code_block(S10_SECURITY, "tests/AftabShop.Api.Tests/ProductAdminApiTests.cs")
+   + table(["پروژه", "قبل", "بعد"], [
+      ["<code>AftabShop.Catalog.Tests</code>", "۱۴", "<b>۳۴</b>"],
+      ["<code>AftabShop.Api.Tests</code>", "۶", "<b>۱۶</b>"],
+      ["مجموع", "۱۰۵", "<b>۱۳۵</b>"]
+     ])
+   + callout("warn", "یک تست شکننده که اصلاح شد",
+     "<p>تست «موجودی پس از ثبت سفارش کم می‌شود» به ترتیب اجرا وابسته بود: چند تست، موجودی یک کالای مشترک را مصرف می‌کردند و اگر به صفر می‌رسید، انتظار <code class='i'>-۲</code> بی‌معنا می‌شد. حالا خود تست، موجودی را با پایانه‌ی مدیریتی به سطح مشخص می‌رساند — هدیه‌ی جانبی مرحله ۱۰ به تست‌های مرحله ۰۹.</p>")
+  ),
+  ("wrap", "🎯", "جمع‌بندی: قابلیت = فرمان + مرز + مجوز + تست", "مرحله ۱۰ چه چیزی را واقعاً کامل کرد",
+   "<p>این مرحله الگوی تازه‌ای به معماری اضافه نکرد؛ آن را <b>کامل</b> کرد. دامنه‌ای که فرمان ندارد، مرز امنیتی ندارد و تست ندارد، در نمودار زیباست و در عمل بی‌فایده.</p>"
+   + table(["قبلاً", "الان"], [
+      ["<code>ICatalogApi</code> فقط خواندن", "خواندن + شش فرمان نوشتن با <code>Result</code>"],
+      ["بدون <code>IProductRepository</code>", "مخزن + واحد کار مستقل ماژول"],
+      ["<code>InvalidOperationException</code> در Restock", "استثناهای دامنه با کد ماشین‌خوان ⇒ ۴۰۰/۴۰۹"],
+      ["رویداد تقلبی <code>StockReserved(…, 0, …)</code>", "<code>ProductRegistered</code> / <code>ProductDeactivated</code>"],
+      ["پایانه‌های مدیریتی: هیچ", "شش پایانه با JWT + سیاست Admin"],
+      ["۱۰۵ تست", "۱۳۵ تست"]
+     ])
+   + callout("good", "یک جمله برای بردن",
+     "<p><b>قابلیت، یعنی فرمان + مرز + مجوز + تست.</b> اگر یکی از این چهار نباشد، چیزی که ساخته‌اید کد است، نه قابلیت.</p>")
+  )
+ ],
+ "files": """stages/10-catalog-management/
+├─ src/AftabShop.Catalog/
+│  ├─ Domain/
+│  │  ├─ Product.cs                        ← ناورداهای تازه، ChangeTitle، Activate/Deactivate
+│  │  ├─ IProductRepository.cs             ← پورت مخزن
+│  │  ├─ ICatalogUnitOfWork.cs             ← پورت واحد کار ماژول
+│  │  └─ Events/ProductLifecycleEvents.cs  ← ProductRegistered / ProductDeactivated
+│  ├─ Application/Products/
+│  │  ├─ ProductErrors.cs                  ← خطاهای ماژول با کد یکتا
+│  │  ├─ ProductValidators.cs              ← اعتبارسنج شکل ورودی (۴ فرمان)
+│  │  ├─ RegisterProduct/ ChangeProductPrice/ ChangeProductTitle/
+│  │  ├─ RestockProduct/ ProductActivation/ ← شش فرمان + هندلرها
+│  │  └─ ...
+│  ├─ Contracts/ICatalogApi.cs             ← قرارداد عمومی، حالا نوشتنی
+│  └─ Persistence/
+│     ├─ Repositories/EfProductRepository.cs
+│     ├─ EfCatalogUnitOfWork.cs            ← ذخیره، بعد انتشار، بعد پاک‌سازی
+│     └─ CatalogApi.cs                     ← ترجمه‌ی قرارداد به Command
+├─ src/AftabShop.Api/
+│  ├─ Auth/JwtOptions.cs · JwtTokenService.cs · AuthEndpoints.cs
+│  ├─ Contracts/CatalogContracts.cs        ← DTOهای HTTP
+│  ├─ Endpoints/CatalogEndpoints.cs        ← ۹ پایانه (۳ عمومی + ۶ مدیریتی)
+│  ├─ Http/ResultHttpExtensions.cs         ← میان‌بر ToProblem
+│  └─ Program.cs                           ← AddJwtBearer + سیاست Admin
+├─ tests/AftabShop.Catalog.Tests/
+│  ├─ CatalogTestHost.cs                   ← DI واقعی + ساعت ثابت + ناشر ثبت‌کننده
+│  ├─ ProductTests.cs                      ← ۱۷ تست دامنه (۳ تازه)
+│  └─ ProductManagementTests.cs            ← ۱۷ تست use case
+├─ tests/AftabShop.Api.Tests/
+│  ├─ ApiTestAuth.cs                       ← توکن از مسیر رسمی
+│  └─ ProductAdminApiTests.cs              ← ۱۰ تست امنیت و جریان مدیریت
+└─ docs/10-catalog-management.md           ← همان مستند، نسخه‌ی متنی""",
+ "checks": [
+  "<code class='i'>dotnet test</code> → ۱۳۵ تست سبز (۴۵ دامنه، ۱۸ اپلیکیشن، ۱۴ زیرساخت، ۳۴ کاتالوگ، ۸ معماری، ۱۶ API).",
+  "<code class='i'>POST /api/products</code> بدون توکن → ۴۰۱؛ با نقش <code class='i'>Customer</code> → ۴۰۳؛ با <code class='i'>Admin</code> → ۲۰۱.",
+  "کد کالای تکراری → ۴۰۹ با <code class='i'>code = product.sku_exists</code>.",
+  "شارژ انبار بیش از سقف → ۴۰۹ با <code class='i'>code = stock.overflow</code> (نه ۵۰۰).",
+  "تغییر واحد پول → ۴۰۹ با <code class='i'>code = product.currency_immutable</code>.",
+  "پنج فرمان مدیریتی روی کالای ناموجود → ۴۰۴ با <code class='i'>code = product.not_found</code>.",
+  "خروج از فروش: حذف از فهرست عمومی، ماندن در <code class='i'>GET /api/products/manage</code>؛ بازگشت، آن را برمی‌گرداند.",
+  "رویدادهای <code class='i'>ProductRegistered</code> و <code class='i'>ProductDeactivated</code> پس از ذخیره منتشر و سپس پاک می‌شوند.",
+  "بیلد بدون هشدار (<code class='i'>0 Warning(s)</code>)؛ آسیب‌پذیری گذرای <code class='i'>Microsoft.Bcl.Cryptography</code> با پین صریح بسته شد.",
+  "تگ <code class='i'>stage-10</code> روی همین وضعیت."
+ ],
+ "pitfalls": [
+  "<b>فرمان ثبت‌نشده در DI</b>: «هیچ هندلری برای X ثبت نشده است» در زمان اجرا — با اسکن اسمبلی و تست مسیر کامل ببندید.",
+  "<b><code>InvalidOperationException</code> در دامنه</b>: ورودی نامعتبر به ۵۰۰ تبدیل می‌شود؛ از استثناهای دامنه استفاده کنید.",
+  "<b>کلید امضا در کد</b>: هر کسی که کد را ببیند می‌تواند توکن جعل کند؛ پیکربندی + fail fast.",
+  "<b>پایانه‌ی توکن توسعه در تولید</b>: هر کسی Admin می‌شود؛ سیم‌کشی مشروط به Development.",
+  "<b>فراموش‌کردن <code>ClearDomainEvents</code></b>: رویدادها در ذخیره‌ی بعدی دوباره منتشر می‌شوند.",
+  "<b>پایانه‌ی مدیریتی بدون تست ۴۰۳</b>: ۴۰۱ را می‌گیرید، اما سیاست نقش را هرگز نمی‌آزمایید.",
+  "<b>تست وابسته به ترتیب</b>: هر تست باید وضعیت خودش را بسازد، نه به باقی‌مانده‌ی تست قبلی تکیه کند."
+ ],
+ "refs": ["evans", "vernon", "khorikov", "fowler_cqrs", "richardson_dbper", "rfc7519", "ms_auth", "ms_jwtbearer", "ms_minimal", "ms_inttest", "ms_timeprovider", "xunit"]
+})
+
 # ---------------------------------------------------------------- index page
 def build_index() -> str:
     cards = []
@@ -2874,7 +3271,11 @@ def build_index() -> str:
         ["مرز محدود", "Bounded Context", "<code>AftabShop.Catalog</code>", "۰۸"],
         ["لایه‌ی مبدل", "Anti-Corruption Layer", "<code>CatalogProductPriceProvider</code>", "۰۸"],
         ["تکرارپذیری", "Idempotency", "<code>ProcessedIntegrationEvents</code>", "۰۸"],
-        ["تست معماری", "Architecture Test", "<code>ArchitectureRuleTests</code>", "۰۹"]
+        ["تست معماری", "Architecture Test", "<code>ArchitectureRuleTests</code>", "۰۹"],
+        ["فرمان مدیریتی", "Product Command", "<code>RegisterProductCommand</code>", "۱۰"],
+        ["مخزن کالا", "Product Repository", "<code>EfProductRepository</code>", "۱۰"],
+        ["توکن دسترسی", "JWT Access Token", "<code>JwtTokenService</code>", "۱۰"],
+        ["سیاست مجوز", "Authorization Policy", "RequireAuthorization(&quot;Admin&quot;)", "۱۰"]
     ])
 
     return f'''<!doctype html>
@@ -2883,7 +3284,7 @@ def build_index() -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>دوره‌ی DDD کدمحور در .NET 10 · کتاب مرجع</title>
-<meta name="description" content="مرجع کامل و آفلاین دوره‌ی DDD کدمحور در .NET 10 — نُه مرحله، از هسته‌ی دامنه تا تحویل">
+<meta name="description" content="مرجع کامل و آفلاین دوره‌ی DDD کدمحور در .NET 10 — ده مرحله، از هسته‌ی دامنه تا مدیریت محصولات">
 <style>:root{{--accent:#6366f1;--accent2:#a855f7}}{CSS}</style>
 </head>
 <body>
@@ -2896,12 +3297,12 @@ def build_index() -> str:
 </div></div>
 
 <header class="hero"><div class="wrap">
-  <div class="kicker">مرجع کامل دوره · ۹ مرحله · ۱۰۵ تست · .NET 10</div>
+  <div class="kicker">مرجع کامل دوره · ۱۰ مرحله · ۱۳۵ تست · .NET 10</div>
   <h1>DDD کدمحور در <span class="num">.NET&nbsp;10</span></h1>
-  <p class="lead">یک دوره‌ی کاملاً کدمحور: در نُه مرحله‌ی تجمعی، از یک پروژه‌ی دامنه‌ی بدون هیچ فریم‌ورک شروع می‌کنیم و به یک سامانه‌ی دو‌Bounded‌Context با Outbox، لایه‌ی مبدل، تست معماری و Docker می‌رسیم. هر مرحله یک مرجع مستقل و آفلاین دارد.</p>
+  <p class="lead">یک دوره‌ی کاملاً کدمحور: در ده مرحله‌ی تجمعی، از یک پروژه‌ی دامنه‌ی بدون هیچ فریم‌ورک شروع می‌کنیم و به یک سامانه‌ی دو‌Bounded‌Context با Outbox، لایه‌ی مبدل، تست معماری، مدیریت محصولات با JWT و Docker می‌رسیم. هر مرحله یک مرجع مستقل و آفلاین دارد.</p>
   <div class="stats">
     <div class="stat"><b>۹</b><span>مرحله‌ی تجمعی</span></div>
-    <div class="stat"><b>۱۰۵</b><span>تست خودکار</span></div>
+    <div class="stat"><b>۱۳۵</b><span>تست خودکار</span></div>
     <div class="stat"><b>۲۵</b><span>قانون DDD با شناسه</span></div>
     <div class="stat"><b>{len(REFS)}</b><span>منبع مرجع</span></div>
   </div>
@@ -2931,7 +3332,7 @@ def build_index() -> str:
     </section>
 
     <section class="card" id="stages">
-      {h2("stages","🗺","نُه مرحله","هر کارت، یک مرجع کامل و مستقل است")}
+      {h2("stages","🗺","ده مرحله","هر کارت، یک مرجع کامل و مستقل است")}
       <div class="chipline">{totals}</div>
       <div class="stagegrid">{''.join(cards)}</div>
     </section>
@@ -2961,7 +3362,7 @@ def build_index() -> str:
       {h2("howto","🛠","اجرای پروژه","همین حالا، با سه فرمان")}
       {code_block("""# ۱) تست همه‌ی مراحل (پروژه‌ی نهایی)
 cd stages/09-testing-and-delivery
-dotnet test                       # ۱۰۵ تست
+dotnet test                       # ۱۳۵ تست
 
 # ۲) اجرای API
 dotnet run --project src/AftabShop.Api

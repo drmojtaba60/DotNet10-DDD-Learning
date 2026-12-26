@@ -46,7 +46,7 @@ public class ProductTests
     public void کالای_غیرفعال_قابل_رزرو_نیست()
     {
         var product = Book(10);
-        product.Deactivate();
+        product.Deactivate(Now);
 
         Assert.False(product.TryReserve(1, Now));
     }
@@ -90,5 +90,48 @@ public class ProductTests
 
         Assert.Single(product.DomainEvents.OfType<PriceChangedDomainEvent>());
         Assert.Equal(500_000m, product.Price.Amount);
+    }
+
+    // ---------------- مرحله ۱۰: قواعد تازه‌ی دامنه ----------------
+
+    [Fact]
+    public void ثبت_کالا_رویداد_ثبت_منتشر_می_کند_نه_رزرو_موجودی()
+    {
+        var product = Book(stock: 7);
+
+        // پیش از مرحله ۱۰ این‌جا یک StockReservedDomainEvent با مقدار صفر تولید می‌شد:
+        // رویدادی که معنایش با نامش نمی‌خواند — بدهی طراحی که در همین مرحله پرداخت شد.
+        Assert.Single(product.DomainEvents.OfType<ProductRegisteredDomainEvent>());
+        Assert.Empty(product.DomainEvents.OfType<StockReservedDomainEvent>());
+    }
+
+    [Fact]
+    public void واحد_پول_کالا_پس_از_ثبت_قابل_تغییر_نیست()
+    {
+        var product = Book();
+        product.ClearDomainEvents();
+
+        var dollar = CatalogPrice.Create(10m, "USD");
+
+        var exception = Assert.Throws<BusinessRuleViolationException>(() => product.ChangePrice(dollar, Now));
+        Assert.Equal("product.currency_immutable", exception.Code);
+        Assert.Equal("IRR", product.Price.CurrencyCode);
+        Assert.Empty(product.DomainEvents);   // change رد شده، رویدادی هم تولید نکرد
+    }
+
+    [Fact]
+    public void خروج_و_بازگشت_به_فروش_در_سطح_دامنه_بی_اثر_تکراری_است()
+    {
+        var product = Book();
+        product.ClearDomainEvents();
+
+        product.Deactivate(Now);
+        product.Deactivate(Now);
+        Assert.Single(product.DomainEvents.OfType<ProductDeactivatedDomainEvent>());
+        Assert.False(product.IsActive);
+
+        product.Activate();
+        product.Activate();
+        Assert.True(product.IsActive);
     }
 }

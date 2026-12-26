@@ -109,6 +109,12 @@ public class OrderApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var client = factory.CreateClient();
 
+        // موجودی را با پایانه‌ی مدیریتی به سطح مشخص می‌رسانیم تا این تست به ترتیب اجرای
+        // تست‌های دیگر (که موجودی را مصرف می‌کنند) وابسته نباشد — درس مرحله ۱۰: تست باید ایزوله باشد.
+        var admin = await ApiTestAuth.CreateAdminClientAsync(factory);
+        var restock = await admin.PostAsJsonAsync($"/api/products/{SampleProduct}/restock", new { quantity = 5 });
+        Assert.Equal(HttpStatusCode.OK, restock.StatusCode);
+
         var stockBefore = await GetStockAsync(client, SampleProduct);
         var orderId = await CreateOrderAsync(client);
         await client.PostAsJsonAsync($"/api/orders/{orderId}/lines", new { productId = SampleProduct, quantity = 2 });
@@ -140,7 +146,8 @@ public class OrderApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     private static async Task<int> WaitForStockAsync(HttpClient client, Guid productId, int expected)
     {
-        for (var attempt = 0; attempt < 30; attempt++)
+        // ۳۰ ثانیه صبر: در CI (که چند پروژه‌ی تست موازی اجرا می‌شوند) پردازشگر Outbox دیرتر می‌رسد.
+        for (var attempt = 0; attempt < 60; attempt++)
         {
             var stock = await GetStockAsync(client, productId);
             if (stock == expected)

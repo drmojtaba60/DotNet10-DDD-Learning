@@ -127,7 +127,7 @@ public class CatalogPersistenceTests
         }
 
         await using var context = database.NewContext();
-        var api = new CatalogApi(context);
+        var api = new CatalogApi(context, TestSenderFactory.Create(context));
 
         var products = await api.ListAsync();
         var summary = Assert.Single(products);
@@ -153,7 +153,7 @@ public class CatalogPersistenceTests
         }
 
         await using var context = database.NewContext();
-        var catalogApi = new CatalogApi(context);
+        var catalogApi = new CatalogApi(context, TestSenderFactory.Create(context));
         var products = await catalogApi.ListAsync();
 
         var provider = new CatalogProductPriceProvider(catalogApi);

@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مرحله ۱۰ — مدیریت کاتالوگ و محصولات | دوره‌ی DDD کدمحور در .NET 10</title>
+<meta name="description" content="مدل کامل بود، اما راه ورود نداشت: هیچ‌کس نمی‌توانست کالایی ثبت کند یا قیمتش را عوض کند. این مرحله «سمت نوشتن» کاتالوگ را می‌سازد و آن را با یک مرز امنیتی واقعی — JWT و سیاست نقش Admin — باز می‌کند.">
+<meta name="author" content="دوره‌ی DDD کدمحور — پروژه‌ی آفتاب‌شاپ">
+<style>:root{--accent:#0ea5e9;--accent2:#6366f1}
+:root{
+  --bg:#f6f7fb; --bg2:#eef1f8; --card:#ffffff; --ink:#111827; --ink2:#374151; --muted:#6b7280;
+  --line:#e5e7eb; --code-bg:#0f172a; --code-ink:#e2e8f0;
+  --accent:#6366f1; --accent2:#8b5cf6; --accent-soft:#eef2ff;
+  --ok:#059669; --ok-soft:#ecfdf5; --warn:#b45309; --warn-soft:#fffbeb;
+  --bad:#dc2626; --bad-soft:#fef2f2; --info:#0284c7; --info-soft:#f0f9ff;
+  --shadow:0 10px 30px -12px rgba(17,24,39,.18), 0 2px 6px -4px rgba(17,24,39,.12);
+  --radius:18px; --maxw:1240px;
+  --font:"Vazirmatn","IRANSans","IRANYekan","Segoe UI",Tahoma,Arial,sans-serif;
+  --mono:"JetBrains Mono","Cascadia Code","Fira Code",Consolas,"Courier New",monospace;
+}
+[data-theme="dark"]{
+  --bg:#0b1020; --bg2:#0e1428; --card:#121a30; --ink:#e8ecf7; --ink2:#c7cede; --muted:#9aa3b8;
+  --line:#243050; --accent-soft:#182246; --ok-soft:#0c2c22; --warn-soft:#2c2110; --bad-soft:#2c1414; --info-soft:#0b2436;
+  --shadow:0 14px 40px -18px rgba(0,0,0,.7), 0 2px 8px -4px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:
+    radial-gradient(1200px 600px at 90% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, color-mix(in srgb, var(--accent2) 14%, transparent), transparent 55%),
+    linear-gradient(180deg,var(--bg),var(--bg2) 60%,var(--bg));
+  color:var(--ink); font-family:var(--font); line-height:1.95; font-size:16.5px;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px}
+#progress{position:fixed; top:0; right:0; height:4px; background:linear-gradient(90deg,var(--accent),var(--accent2)); width:0; z-index:99}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky; top:0; z-index:50; backdrop-filter:blur(14px);
+  background:color-mix(in srgb, var(--card) 82%, transparent); border-bottom:1px solid var(--line)}
+.topbar-in{max-width:var(--maxw); margin:0 auto; padding:10px 20px; display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:-.2px}
+.brand .dot{width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent)}
+.spacer{flex:1}
+.btn{border:1px solid var(--line); background:var(--card); color:var(--ink2); border-radius:12px;
+  padding:7px 12px; font:inherit; font-size:13.5px; cursor:pointer; display:inline-flex; gap:6px; align-items:center}
+.btn:hover{border-color:var(--accent); color:var(--accent)}
+.pills{display:flex; gap:6px; flex-wrap:wrap}
+.pill{font-size:12.5px; padding:4px 10px; border-radius:999px; border:1px solid var(--line); color:var(--muted); background:var(--card)}
+.pill.on{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border-color:transparent; font-weight:700}
+
+/* ---------- hero ---------- */
+.hero{padding:54px 0 26px}
+.kicker{display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--accent);
+  background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  padding:6px 12px; border-radius:999px; margin-bottom:16px}
+.hero h1{font-size:clamp(30px,4.6vw,52px); line-height:1.25; margin:0 0 10px; letter-spacing:-1px}
+.hero h1 .num{display:inline-block; font-size:.62em; vertical-align:super; padding:2px 12px; border-radius:12px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; margin-inline-start:10px; letter-spacing:0}
+.hero p.lead{font-size:clamp(16px,2vw,20px); color:var(--ink2); margin:0 0 22px; max-width:75ch}
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:22px 0 8px}
+.stat{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px; box-shadow:var(--shadow)}
+.stat b{display:block; font-size:22px; background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text; background-clip:text; color:transparent}
+.stat span{font-size:12.5px; color:var(--muted)}
+
+/* ---------- layout ---------- */
+.layout{display:grid; grid-template-columns:270px minmax(0,1fr); gap:34px; padding:26px 0 70px; align-items:start}
+@media (max-width:1000px){ .layout{grid-template-columns:1fr} .toc{position:static!important; order:-1} }
+.toc{position:sticky; top:74px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+  padding:16px; box-shadow:var(--shadow); max-height:calc(100vh - 100px); overflow:auto}
+.toc h4{margin:0 0 10px; font-size:13px; color:var(--muted); letter-spacing:.5px}
+.toc a{display:block; padding:6px 10px; border-radius:10px; color:var(--ink2); font-size:14px; border-inline-start:3px solid transparent}
+.toc a:hover{background:var(--bg2); text-decoration:none}
+.toc a.active{background:var(--accent-soft); color:var(--accent); border-inline-start-color:var(--accent); font-weight:700}
+.toc a.sub{padding-inline-start:22px; font-size:13px; color:var(--muted)}
+main{min-width:0}
+
+/* ---------- cards & typography ---------- */
+section.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:26px 28px;
+  box-shadow:var(--shadow); margin-bottom:22px; scroll-margin-top:90px}
+h2{font-size:clamp(21px,2.4vw,28px); margin:0 0 6px; letter-spacing:-.4px; display:flex; align-items:center; gap:10px}
+h2 .ic{width:34px;height:34px;border-radius:11px; display:grid; place-items:center; color:#fff;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); font-size:16px; flex:0 0 auto}
+h2 + .sub{color:var(--muted); font-size:14px; margin:0 0 18px}
+h3{font-size:18.5px; margin:26px 0 8px; letter-spacing:-.2px}
+h3:first-of-type{margin-top:6px}
+h4{font-size:15.5px; margin:18px 0 6px; color:var(--ink2)}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 14px; padding-inline-start:22px}
+li{margin:6px 0}
+strong{font-weight:800}
+code.i{background:var(--accent-soft); color:var(--accent); padding:1px 7px; border-radius:7px; font-family:var(--mono);
+  font-size:.88em; direction:ltr; display:inline-block; unicode-bidi:embed}
+hr{border:0; border-top:1px dashed var(--line); margin:22px 0}
+
+/* ---------- keywords ---------- */
+.kw-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px}
+.kw{background:linear-gradient(180deg,var(--card),var(--bg2)); border:1px solid var(--line); border-radius:14px; padding:14px 16px}
+.kw .t{display:flex; align-items:center; gap:8px; font-weight:800; margin-bottom:4px}
+.kw .t code{font-family:var(--mono); font-size:12px; background:var(--accent); color:#fff; padding:1px 8px; border-radius:8px; direction:ltr}
+.kw p{margin:0 0 6px; font-size:14.2px; color:var(--ink2)}
+.kw .why{font-size:13px; color:var(--muted); border-top:1px dashed var(--line); padding-top:8px}
+.kw .src{font-size:12px; color:var(--accent); margin-top:6px}
+
+/* ---------- rules ---------- */
+.rule{display:grid; grid-template-columns:86px 1fr; gap:14px; padding:14px 0; border-bottom:1px dashed var(--line)}
+.rule:last-child{border-bottom:0}
+.rule .id{font-family:var(--mono); font-size:12px; font-weight:700; color:#fff; text-align:center; border-radius:10px; padding:5px 6px; height:fit-content;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); direction:ltr}
+.rule .body b{display:block; margin-bottom:2px}
+.rule .body p{margin:0 0 6px; color:var(--ink2); font-size:14.5px}
+.rule .where{font-size:12.5px; color:var(--muted)}
+.rule .where code{font-family:var(--mono); direction:ltr; display:inline-block; font-size:12px; color:var(--ink2)}
+
+/* ---------- callouts ---------- */
+.note, .warn, .bad, .good{border-radius:14px; padding:14px 18px; margin:16px 0; border:1px solid; font-size:14.8px}
+.note{background:var(--info-soft); border-color:color-mix(in srgb,var(--info) 35%, transparent)}
+.warn{background:var(--warn-soft); border-color:color-mix(in srgb,var(--warn) 35%, transparent)}
+.bad{background:var(--bad-soft); border-color:color-mix(in srgb,var(--bad) 35%, transparent)}
+.good{background:var(--ok-soft); border-color:color-mix(in srgb,var(--ok) 35%, transparent)}
+.note b, .warn b, .bad b, .good b{display:block; margin-bottom:4px}
+.note b{color:var(--info)} .warn b{color:var(--warn)} .bad b{color:var(--bad)} .good b{color:var(--ok)}
+.note p:last-child, .warn p:last-child, .bad p:last-child, .good p:last-child{margin-bottom:0}
+
+/* ---------- code ---------- */
+.code{background:var(--code-bg); border-radius:14px; overflow:hidden; margin:16px 0; border:1px solid #1e293b}
+.code .bar{display:flex; align-items:center; gap:10px; padding:9px 14px; background:#0b1222; border-bottom:1px solid #1e293b}
+.code .bar .f{font-family:var(--mono); font-size:11.5px; color:#94a3b8; direction:ltr}
+.code .bar .copy{margin-inline-start:auto; background:#1e293b; color:#cbd5e1; border:0; border-radius:8px;
+  font:inherit; font-size:11.5px; padding:4px 10px; cursor:pointer}
+.code .bar .copy:hover{background:#334155}
+.code pre{margin:0; padding:16px; overflow:auto; direction:ltr; text-align:left}
+.code code{font-family:var(--mono); font-size:13.2px; line-height:1.75; color:var(--code-ink); white-space:pre}
+.code .c{color:#64748b}  /* comment */
+.code .k{color:#c084fc}  /* keyword */
+.code .s{color:#86efac}  /* string */
+.code .t{color:#7dd3fc}  /* type */
+.code .n{color:#fdba74}  /* number */
+.code .a{color:#fca5a5}  /* attribute/annotation */
+
+/* ---------- tables ---------- */
+.tw{overflow:auto; border:1px solid var(--line); border-radius:14px; margin:16px 0}
+table{border-collapse:collapse; width:100%; font-size:14.4px; min-width:520px}
+th,td{padding:10px 14px; text-align:right; border-bottom:1px solid var(--line); vertical-align:top}
+th{background:var(--bg2); font-weight:800; font-size:13.5px; color:var(--ink2)}
+tbody tr:nth-child(even){background:color-mix(in srgb, var(--bg2) 55%, transparent)}
+tbody tr:last-child td{border-bottom:0}
+td code{font-family:var(--mono); font-size:12.6px; direction:ltr; display:inline-block; color:var(--accent)}
+
+/* ---------- files tree ---------- */
+.tree{background:var(--bg2); border:1px dashed var(--line); border-radius:14px; padding:16px 18px; direction:ltr; text-align:left;
+  font-family:var(--mono); font-size:12.8px; line-height:1.9; color:var(--ink2); white-space:pre; overflow:auto}
+.tree .dim{color:var(--muted)}
+.tree .hl{color:var(--accent); font-weight:700}
+
+/* ---------- checklist ---------- */
+.check{list-style:none; padding:0; margin:0; display:grid; gap:8px}
+.check li{display:flex; gap:10px; align-items:flex-start; background:var(--bg2); border:1px solid var(--line);
+  border-radius:12px; padding:10px 14px; font-size:14.4px}
+.check li:before{content:"✔"; color:var(--ok); font-weight:900}
+
+/* ---------- refs ---------- */
+.refs{display:grid; gap:12px}
+.ref{display:grid; grid-template-columns:38px 1fr; gap:12px; background:var(--card); border:1px solid var(--line);
+  border-radius:14px; padding:13px 15px}
+.ref .n{width:34px;height:34px;border-radius:10px; display:grid; place-items:center; font-weight:800; font-size:13px;
+  background:var(--accent-soft); color:var(--accent)}
+.ref b{display:block; font-size:14.6px}
+.ref .meta{font-size:12.6px; color:var(--muted); margin:2px 0 4px}
+.ref a{font-size:12.6px; direction:ltr; display:inline-block; word-break:break-all}
+.ref .why{font-size:13.2px; color:var(--ink2); margin-top:4px}
+
+/* ---------- nav ---------- */
+.nav2{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:6px}
+@media (max-width:700px){ .nav2{grid-template-columns:1fr} }
+.nav2 a{display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px;
+  box-shadow:var(--shadow); color:var(--ink)}
+.nav2 a:hover{border-color:var(--accent); text-decoration:none}
+.nav2 .lbl{font-size:12px; color:var(--muted)}
+.nav2 .ttl{font-weight:800; font-size:15.5px}
+.nav2 .next{text-align:left}
+
+footer.foot{border-top:1px solid var(--line); padding:26px 0 60px; color:var(--muted); font-size:13px; text-align:center}
+.totop{position:fixed; inset-inline-start:20px; bottom:20px; z-index:60; width:44px; height:44px; border-radius:50%;
+  border:1px solid var(--line); background:var(--card); color:var(--accent); cursor:pointer; box-shadow:var(--shadow);
+  font-size:18px; display:none}
+.totop.show{display:block}
+.badge{display:inline-block; font-size:12px; padding:2px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-weight:700}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+@media (max-width:820px){ .grid2{grid-template-columns:1fr} }
+.muted{color:var(--muted); font-size:13.5px}
+/* ---------- index: stage cards ---------- */
+.stagegrid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin-top:18px}
+.stagecard{display:block; position:relative; background:linear-gradient(160deg,var(--card),var(--bg2));
+  border:1px solid var(--line); border-radius:16px; padding:18px 18px 16px; box-shadow:var(--shadow);
+  color:var(--ink); overflow:hidden; transition:transform .15s ease, border-color .15s ease}
+.stagecard:before{content:""; position:absolute; inset-block-start:0; inset-inline:0; height:4px;
+  background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.stagecard:hover{transform:translateY(-3px); border-color:var(--accent); text-decoration:none}
+.stagecard .num{font-family:var(--mono); font-size:12.5px; font-weight:800; color:#fff; direction:ltr;
+  display:inline-block; padding:2px 10px; border-radius:8px; background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.stagecard .ttl{font-size:17.5px; font-weight:800; margin:10px 0 2px; letter-spacing:-.3px}
+.stagecard .focus{font-size:12.5px; color:var(--accent); font-weight:700}
+.stagecard p{font-size:13.6px; color:var(--ink2); margin:8px 0 10px}
+.stagecard .meta{font-size:12.2px; color:var(--muted); border-top:1px dashed var(--line); padding-top:8px}
+.chipline{display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 4px}
+.chip{display:inline-flex; align-items:center; gap:6px; font-size:12.6px; color:var(--ink2);
+  background:var(--bg2); border:1px solid var(--line); border-radius:999px; padding:4px 12px}
+.chip b{font-family:var(--mono); font-size:11.5px; color:#fff; direction:ltr;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); border-radius:8px; padding:1px 7px}
+.stagecard .meta{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.stagecard .meta code{font-family:var(--mono); font-size:11.4px; color:var(--accent)}
+.grid3{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin:16px 0}
+.mini{background:var(--bg2); border:1px solid var(--line); border-radius:14px; padding:14px 16px}
+.mini b{display:block; margin-bottom:4px}
+.mini p{margin:0; font-size:13.8px; color:var(--ink2)}
+@media print{
+  .topbar,.toc,.totop,#progress,.code .bar .copy{display:none!important}
+  .layout{grid-template-columns:1fr; padding:0}
+  body{background:#fff}
+  section.card{box-shadow:none; break-inside:avoid; page-break-inside:avoid; border:1px solid #ddd}
+  .code{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html"><span class="dot"></span> DDD کدمحور · .NET 10</a>
+  <div class="pills"><a class="pill" href="01-domain-core.html" title="هسته‌ی دامنه">۰۱</a><a class="pill" href="02-rich-domain-model.html" title="مدل غنی دامنه">۰۲</a><a class="pill" href="03-application-layer.html" title="لایه‌ی اپلیکیشن">۰۳</a><a class="pill" href="04-persistence-efcore.html" title="ماندگاری با EF Core 10">۰۴</a><a class="pill" href="05-web-api.html" title="وب‌ای‌پی‌آی با Minimal API">۰۵</a><a class="pill" href="06-cqrs-pipeline.html" title="CQRS و خط لوله‌ی رفتارها">۰۶</a><a class="pill" href="07-outbox-integration-events.html" title="Outbox و رویدادهای یکپارچه‌سازی">۰۷</a><a class="pill" href="08-bounded-contexts-acl.html" title="Bounded Context و لایه‌ی مبدل">۰۸</a><a class="pill" href="09-testing-and-delivery.html" title="تست معماری و تحویل">۰۹</a><a class="pill on" href="10-catalog-management.html" title="مدیریت کاتالوگ و محصولات">۱۰</a></div>
+  <span class="spacer"></span>
+  <button class="btn" data-act="theme">🌗 تم</button>
+  <button class="btn" data-act="print">🖨 چاپ/PDF</button>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker">مرحله ۱۰ از ۰۹ · Product Commands · Repository · JWT + Admin Policy</div>
+  <h1>مدیریت کاتالوگ و محصولات<span class="num">۱۰</span></h1>
+  <p class="lead">مدل کامل بود، اما راه ورود نداشت: هیچ‌کس نمی‌توانست کالایی ثبت کند یا قیمتش را عوض کند. این مرحله «سمت نوشتن» کاتالوگ را می‌سازد و آن را با یک مرز امنیتی واقعی — JWT و سیاست نقش Admin — باز می‌کند.</p>
+  <div class="stats"><div class="stat"><b>۱۳۵</b><span>تست خودکار</span></div><div class="stat"><b>۶</b><span>فرمان مدیریتی</span></div><div class="stat"><b>۹</b><span>پایانه‌ی کاتالوگ</span></div><div class="stat"><b>۱</b><span>سیاست امنیتی</span></div></div>
+</div></header>
+
+<div class="wrap layout">
+  <aside class="toc">
+    <h4>فهرست این سند</h4>
+    <div class="toc-links"></div>
+    <hr>
+    <h4>پیوندها</h4>
+    <a href="index.html">◂ صفحه‌ی اصلی دوره</a>
+    <a href="../../stages/10-catalog-management/README.md">◂ کد این مرحله</a>
+    <a href="../10-catalog-management.md">◂ نسخه‌ی Markdown</a>
+  </aside>
+  <main>
+    <section class="card" id="general"><h2 id="general"><span class="ic">◈</span>کلیات</h2><p class="sub">چرا این مرحله وجود دارد و از کجا شروع می‌شود</p>
+      <p>در پایان مرحله ۰۹ پروژه ۱۰۵ تست سبز داشت و هیچ‌کس نمی‌توانست موجودی یک کتاب را یک عدد زیاد کند. علتش روشن است: کاتالوگ فقط <b>قرارداد خواندن</b> داشت. <code class='i'>Product</code> کامل بود، ولی هیچ فرمانی، هیچ مخزنی و هیچ پایانه‌ای به آن نمی‌رسید. Aggregate‌ای که use case ندارد، کد مرده‌ی گران‌قیمت است.</p><p>این مرحله ابتدا <b>سمت نوشتن</b> را کامل می‌کند: <code class='i'>IProductRepository</code>، <code class='i'>ICatalogUnitOfWork</code>، شش فرمان با اعتبارسنج و کد خطای ماشین‌خوان، و دو رویداد دامنه‌ی درست به‌جای یک رویداد تقلبی. سپس شکاف دوم را می‌بندد: بدون احراز هویت، «مدیریت محصول» یعنی هر کسی با <code class='i'>curl</code> می‌تواند قیمت‌ها را عوض کند.</p><p>مرز امنیتی با <b>JWT و سیاست <code class='i'>Admin</code></b> ساخته می‌شود: خواندن عمومی می‌ماند، نوشتن به نقش مدیر محدود می‌شود، و پایانه‌ی صدور توکن توسعه <b>فقط در محیط Development</b> سیم‌کشی می‌شود. نتیجه: ۱۳۵ تست سبز، از ناوردای دامنه تا ۴۰۱/۴۰۳/۴۰۹ در لبه‌ی HTTP.</p>
+      <h3>آنچه در این مرحله ساخته می‌شود</h3><ul><li><b><code class='i'>Domain/Product.cs</code></b>: ناورداهای تازه (طول کد کالا، سقف انبار ۱٬۰۰۰٬۰۰۰، تغییرناپذیری واحد پول) + <code class='i'>ChangeTitle</code>, <code class='i'>Activate</code>, <code class='i'>Deactivate(now)</code> که تکرارش بی‌اثر است.</li><li><b>رویدادهای درست:</b> <code class='i'>ProductRegisteredDomainEvent</code> جای <code class='i'>StockReservedDomainEvent(…, 0, …)</code> تقلبی، و <code class='i'>ProductDeactivatedDomainEvent</code>.</li><li><b><code class='i'>IProductRepository</code> + <code class='i'>EfProductRepository</code></b>: سه متد معنادار، بدون افشای <code class='i'>IQueryable</code>.</li><li><b><code class='i'>ICatalogUnitOfWork</code> + <code class='i'>EfCatalogUnitOfWork</code></b>: ذخیره، بعد انتشار رویداد دامنه، بعد پاک‌سازی — بدون Outbox و با دلیل مستند.</li><li><b>۶ فرمان مدیریتی</b>: ثبت، تغییر قیمت، تغییر عنوان، شارژ انبار، خروج از فروش، بازگشت به فروش — هر کدام با <code class='i'>IRequestValidator</code> و کد خطای یکتا.</li><li><b><code class='i'>ICatalogApi</code> نوشتنی</b>: قرارداد عمومی ماژول حالا با <code class='i'>Result</code> کار می‌کند تا لبه‌ی HTTP بدون <code class='i'>try/catch</code> پاسخ بسازد.</li><li><b>احراز هویت JWT</b>: <code class='i'>JwtOptions</code>, <code class='i'>JwtTokenService</code>, <code class='i'>AddJwtBearer</code>, سیاست <code class='i'>Admin</code> و پایانه‌ی <code class='i'>/api/auth/dev-token</code> فقط برای Development.</li><li><b>۹ پایانه‌ی کاتالوگ</b>: سه پایانه‌ی خواندن عمومی (فهرست، جزئیات، موجودی) و شش پایانه‌ی مدیریتی در گروه <code class='i'>RequireAuthorization("Admin")</code>.</li><li><b>۲۷ تست تازه</b>: کاتالوگ ۱۴ → ۳۴، API ۶ → ۱۶ (۴۰۱ بدون توکن، ۴۰۳ با نقش مشتری، ۴۰۱ با توکن جعلی و منقضی).</li></ul><div class="note"><b>این سند را چگونه به‌عنوان مرجع استفاده کنیم؟</b><p>هر سند مستقل و آفلاین است: می‌توانید آن را چاپ کنید، به PDF بگیرید یا در ویکی تیم بگذارید.
+        ساختار ثابت همه‌ی سندها یکی است: <b>کلیات → کلیدواژه‌ها → قوانین DDD → توضیحات فنی → نقشه‌ی فایل‌ها → چک‌لیست → مراجع</b>.
+        برای «چرا این تصمیم گرفته شد؟» بخش قوانین، و برای «کجای کد؟» بخش نقشه‌ی فایل‌ها و ارجاع‌های داخل قوانین را ببینید.</p>
+        <p class="muted">مسیر کد این مرحله: <code class="i">stages/10-catalog-management</code> — نسخه‌ی متنی: <code class="i">docs/catalog-management.md</code></p></div></section><section class="card" id="keywords"><h2 id="keywords"><span class="ic">⌘</span>کلیدواژه‌ها</h2><p class="sub">واژه‌نامه‌ی همین مرحله — با معادل کد و معادل انگلیسی</p>
+      <div class="kw-grid"><div class="kw"><div class="t"><span>سمت نوشتن</span><code>Write Side</code></div>
+    <p>فرمان‌هایی که مدل را تغییر می‌دهند؛ مکمل مسیر خواندن.</p><div class="why">قابلیت، یعنی فرمان + مرز + مجوز + تست.</div><div class="src">مرجع: Implementing Domain-Driven Design</div></div><div class="kw"><div class="t"><span>فرمان</span><code>Command</code></div>
+    <p>قصد تغییر وضعیت، همراه با اعتبارسنج شکل ورودی.</p><div class="why">بدون Command، Aggregate فقط یک نمایش است.</div><div class="src">مرجع: CQRS</div></div><div class="kw"><div class="t"><span>مخزن کالا</span><code>IProductRepository</code></div>
+    <p>قرارداد دامنه برای بارگذاری و افزودن Aggregate کالا.</p><div class="why">دامنه می‌گوید «چه می‌خواهم»، زیرساخت می‌گوید «چگونه».</div><div class="src">مرجع: Implementing Domain-Driven Design</div></div><div class="kw"><div class="t"><span>واحد کار کاتالوگ</span><code>ICatalogUnitOfWork</code></div>
+    <p>مرز تراکنش و انتشار رویداد، مخصوص همین BC.</p><div class="why">هر BC، مرز تراکنش خودش را دارد.</div><div class="src">مرجع: Pattern: Database per service</div></div><div class="kw"><div class="t"><span>ناوردا</span><code>Invariant</code></div>
+    <p>قاعده‌ای که در هر لحظه باید برقرار باشد (سقف انبار، یکتایی کد).</p><div class="why">ناوردا در دامنه، شکل ورودی در اعتبارسنج.</div><div class="src">مرجع: Domain-Driven Design: Tackling Complexity in the Heart of Software</div></div><div class="kw"><div class="t"><span>تعارض</span><code>Conflict (409)</code></div>
+    <p>شکستن قاعده‌ی کسب‌وکار به‌خاطر وضعیت فعلی.</p><div class="why">«موجودی از سقف بیشتر می‌شود» خطای کاربر است، نه خطای سرور.</div><div class="src">مرجع: Enterprise Craftsmanship — مقالات Vladimir Khorikov</div></div><div class="kw"><div class="t"><span>توکن دسترسی</span><code>Access Token (JWT)</code></div>
+    <p>توکن امضاشده با هویت، نقش و انقضا.</p><div class="why">کلید ثابت هویت ندارد؛ توکن دارد.</div><div class="src">مرجع: RFC 7519 — JSON Web Token (JWT)</div></div><div class="kw"><div class="t"><span>سیاست مجوز</span><code>Authorization Policy</code></div>
+    <p>قاعده‌ی دسترسی به‌صورت یک نام (مثل Admin).</p><div class="why">تصمیم دسترسی یک‌جا، نه در هر پایانه.</div><div class="src">مرجع: احراز هویت و مجوز در ASP.NET Core</div></div><div class="kw"><div class="t"><span>نقش</span><code>Role Claim</code></div>
+    <p>ادعای امضاشده در توکن که نقش کاربر را می‌گوید.</p><div class="why">نقش را نمی‌توان با پارامتر درخواست جعل کرد.</div><div class="src">مرجع: پیکربندی JwtBearerHandler</div></div><div class="kw"><div class="t"><span>شکست سریع</span><code>Fail Fast</code></div>
+    <p>برنامه در Production بدون کلید امضا بالا نمی‌آید.</p><div class="why">اجرای ناامن، بدتر از اجرا نشدن است.</div><div class="src">مرجع: Dependency injection در .NET</div></div></div>
+      <div class="note"><b>قاعده‌ی طلایی نام‌گذاری</b>
+      <p>کلمه‌ی فارسی و نام کد باید یک مفهوم باشند. اگر در جلسه «قلم سفارش» می‌گویید، در کد باید
+      <code class="i">OrderLine</code> باشد؛ نه <code class="i">OrderItem</code>، نه <code class="i">OrderDetail</code> و نه <code class="i">BasketRow</code>.
+      سه نام برای یک مفهوم = سه مدل ذهنی = باگ.</p></div></section><section class="card" id="rules"><h2 id="rules"><span class="ic">⚖</span>قوانین و قواعد DDD</h2><p class="sub">ابتدا قوانینی که در این مرحله اجرا شده‌اند، سپس فهرست کامل مرجع</p>
+      <p class="sub">هر قانون یک شناسه‌ی پایدار دارد (<code class="i">R-01</code> … <code class="i">R-25</code>) تا در کد، بازبینی و گفتگو به آن ارجاع بدهید. علامت ★ یعنی «در این مرحله اجرا شده».</p>
+      <h3>قوانینی که در این مرحله اجرا شده‌اند</h3>
+      <div class="rule"><div class="id">R-01</div><div class="body">
+    <b>زبان فراگیر</b><p>نام‌های کد باید همان نام‌هایی باشند که متخصص دامنه به کار می‌برد: <code class='i'>Order</code> نه <code class='i'>OrderTable</code>، <code class='i'>Place()</code> نه <code class='i'>SaveOrderRecord()</code>.</p><div class="where">اعمال در کد: زبان فراگیر: Deactivate / Activate / Restock — نه SetActive(false)</div></div></div><div class="rule"><div class="id">R-03</div><div class="body">
+    <b>مدل غنی، نه آنمیک</b><p>رفتار کنار داده است: <code class='i'>order.Place()</code>، نه <code class='i'>orderService.Place(order)</code>. اگر همه‌ی منطق در سرویس‌ها باشد، Aggregate فقط یک رکورد است.</p><div class="where">اعمال در کد: همه‌ی گذارها متد Aggregate‌اند؛ هندلر فقط بارگذاری، تصمیم، ذخیره</div></div></div><div class="rule"><div class="id">R-08</div><div class="body">
+    <b>ناورداها همیشه برقرار</b><p>هر شیء دامنه در هر لحظه معتبر است: سازنده‌ی خصوصی + کارخانه + اعتبارسنجی متمرکز؛ هیچ setter عمومی.</p><div class="where">اعمال در کد: ناورداهای تازه: سقف انبار، طول کد کالا، یکتایی SKU، تغییرناپذیری واحد پول</div></div></div><div class="rule"><div class="id">R-11</div><div class="body">
+    <b>Repository فقط برای Aggregate Root</b><p>قرارداد Repository در دامنه، پیاده‌سازی در زیرساخت. برای اقلام درون Aggregate، Repository جدا نساز.</p><div class="where">اعمال در کد: IProductRepository فقط برای Aggregate Root، نه برای اجزای درونی</div></div></div><div class="rule"><div class="id">R-12</div><div class="body">
+    <b>Repository نباید IQueryable بدهد</b><p>خروجی <code class='i'>IQueryable</code> مدل دامنه را به مدل دیتابیس گره می‌زند؛ متدهای معنادار بده: <code class='i'>FindAsync</code>, <code class='i'>ListByCustomerAsync</code>.</p><div class="where">اعمال در کد: FindAsync / ExistsBySkuAsync / AddAsync — بدون افشای IQueryable</div></div></div><div class="rule"><div class="id">R-14</div><div class="body">
+    <b>رویداد دامنه درون تراکنش، رویداد یکپارچه بیرون</b><p>رویداد دامنه جزئی از مدل است و آزادانه تغییر می‌کند؛ رویداد یکپارچه قرارداد عمومی و پایدار است. این دو را قاطی نکن.</p><div class="where">اعمال در کد: رویداد دامنه‌ی کاتالوگ درون‌پروسه‌ای می‌ماند؛ رویداد یکپارچه جای دیگری است</div></div></div><div class="rule"><div class="id">R-17</div><div class="body">
+    <b>قواعد کسب‌وکار در دامنه می‌مانند</b><p>لایه‌ی اپلیکیشن هماهنگ می‌کند (تراکنش، پورت)، نه اینکه قاعده بنویسد. اگر در Handler یک <code class='i'>if</code> کسب‌وکاری دیدی، جای اشتباهی است.</p><div class="where">اعمال در کد: «واحد پول عوض نمی‌شود» در Product است، نه در Handler</div></div></div><div class="rule"><div class="id">R-19</div><div class="body">
+    <b>مرز را با قرارداد عمومی نگه دار</b><p>ماژول دیگران فقط <code class='i'>ICatalogApi</code> را می‌بینند، نه <code class='i'>Product</code> و نه <code class='i'>CatalogDbContext</code>.</p><div class="where">اعمال در کد: پایانه‌ها فقط ICatalogApi را می‌بینند؛ Commandها در ماژول می‌مانند</div></div></div><div class="rule"><div class="id">R-22</div><div class="body">
+    <b>خطای قابل انتظار ≠ استثنا</b><p>«یافت نشد» و «سبد خالی است» با <code class='i'>Result</code> برمی‌گردند؛ استثنا برای شرایط غیرمنتظره است.</p><div class="where">اعمال در کد: خطاهای قابل انتظار با Result تا لبه‌ی HTTP: ۴۰۴/۴۰۹ به‌جای try/catch</div></div></div><div class="rule"><div class="id">R-23</div><div class="body">
+    <b>زمان و تصادف را تزریق کن</b><p><code class='i'>DateTime.Now</code> و <code class='i'>Guid.NewGuid</code> درون دامنه = تست غیرقطعی. زمان را پارامتر کن، شناسه را از بیرون بده (<code class='i'>TimeProvider</code>).</p><div class="where">اعمال در کد: TimeProvider در همه‌ی هندلرهای تازه؛ تست‌ها با ساعت ثابت</div></div></div><div class="rule"><div class="id">R-24</div><div class="body">
+    <b>قواعد را بدون زیرساخت تست کن</b><p>اگر برای تست یک قاعده‌ی کسب‌وکار به دیتابیس نیاز داری، مدل به زیرساخت آلوده شده است.</p><div class="where">اعمال در کد: ۳ تست دامنه‌ی تازه بدون دیتابیس و بدون DI</div></div></div><div class="rule"><div class="id">R-25</div><div class="body">
+    <b>معماری را با تست قفل کن</b><p>قانون وابستگی و «بدون setter عمومی» را با تست معماری تضمین کن؛ وگرنه ماه سوم پروژه بی‌صدا خراب می‌شود.</p><div class="where">اعمال در کد: مرز امنیتی و مرز ماژول با ۵۰ تست کاتالوگ/API قفل شده است</div></div></div>
+      <h3>فهرست کامل قوانین و قواعد DDD (مرجع)</h3>
+      <p class="muted">این جدول در همه‌ی سندهای دوره تکرار شده است تا هر فایل HTML، به‌تنهایی یک مرجع کامل باشد.</p>
+      <div class="tw"><table><thead><tr><th>کد</th><th>قانون</th><th>بیان قاعده</th></tr></thead><tbody><tr><td><code>R-01</code> ★</td><td>زبان فراگیر</td><td>نام‌های کد باید همان نام‌هایی باشند که متخصص دامنه به کار می‌برد: <code class='i'>Order</code> نه <code class='i'>OrderTable</code>، <code class='i'>Place()</code> نه <code class='i'>SaveOrderRecord()</code>.</td></tr><tr><td><code>R-02</code></td><td>دامنه بی‌طرف از فناوری</td><td>لایه‌ی دامنه به دیتابیس، HTTP، فریم‌ورک و DI وابسته نیست. نشانه‌ی عملی: پروژه‌ی دامنه هیچ <code class='i'>PackageReference</code> ندارد.</td></tr><tr><td><code>R-03</code> ★</td><td>مدل غنی، نه آنمیک</td><td>رفتار کنار داده است: <code class='i'>order.Place()</code>، نه <code class='i'>orderService.Place(order)</code>. اگر همه‌ی منطق در سرویس‌ها باشد، Aggregate فقط یک رکورد است.</td></tr><tr><td><code>R-04</code></td><td>مرز Aggregate = مرز سازگاری</td><td>یک تراکنش، یک Aggregate را تغییر می‌دهد. تغییر دو Aggregate در یک تراکنش یعنی قفل‌های طولانی و ناورداهای شکسته‌شدنی.</td></tr><tr><td><code>R-05</code></td><td>ورود فقط از ریشه</td><td>بیرون از Aggregate فقط با ریشه حرف می‌زنیم؛ هیچ‌کس به <code class='i'>OrderLine</code> مستقیم دست نمی‌زند.</td></tr><tr><td><code>R-06</code></td><td>ارجاع به Aggregate دیگر = شناسه</td><td>به جای ارجاع زنده به <code class='i'>Product</code>، از <code class='i'>ProductId</code> یا «عکس فوری» (<code class='i'>ProductRef</code>) استفاده کنیم.</td></tr><tr><td><code>R-07</code></td><td>Aggregate را کوچک نگه دار</td><td>مرز را روی «ناوردایی که باید همزمان برقرار بماند» بگذار، نه روی «چیزهایی که به هم مربوط‌اند».</td></tr><tr><td><code>R-08</code> ★</td><td>ناورداها همیشه برقرار</td><td>هر شیء دامنه در هر لحظه معتبر است: سازنده‌ی خصوصی + کارخانه + اعتبارسنجی متمرکز؛ هیچ setter عمومی.</td></tr><tr><td><code>R-09</code></td><td>شیء ارزشی: تغییرناپذیر و بی‌هویت</td><td>برابری مقداری، تغییرناپذیری، اعتبارسنجی در ساخت. مبلغ، آدرس، کد کالا نمونه‌های کلاسیک‌اند.</td></tr><tr><td><code>R-10</code></td><td>از Primitive Obsession پرهیز کن</td><td><code class='i'>string sku</code> و <code class='i'>decimal price</code> را با <code class='i'>Sku</code> و <code class='i'>Money</code> جایگزین کن تا قاعده در یک نقطه تضمین شود.</td></tr><tr><td><code>R-11</code> ★</td><td>Repository فقط برای Aggregate Root</td><td>قرارداد Repository در دامنه، پیاده‌سازی در زیرساخت. برای اقلام درون Aggregate، Repository جدا نساز.</td></tr><tr><td><code>R-12</code> ★</td><td>Repository نباید IQueryable بدهد</td><td>خروجی <code class='i'>IQueryable</code> مدل دامنه را به مدل دیتابیس گره می‌زند؛ متدهای معنادار بده: <code class='i'>FindAsync</code>, <code class='i'>ListByCustomerAsync</code>.</td></tr><tr><td><code>R-13</code></td><td>رویداد دامنه = گذشته، تغییرناپذیر</td><td>نام رویداد در زمان گذشته: <code class='i'>OrderPlaced</code>. رویداد با <code class='i'>record</code> و شناسه‌ی یکتا (کلید idempotency).</td></tr><tr><td><code>R-14</code> ★</td><td>رویداد دامنه درون تراکنش، رویداد یکپارچه بیرون</td><td>رویداد دامنه جزئی از مدل است و آزادانه تغییر می‌کند؛ رویداد یکپارچه قرارداد عمومی و پایدار است. این دو را قاطی نکن.</td></tr><tr><td><code>R-15</code></td><td>انتشار مطمئن = Outbox</td><td>«ذخیره‌ی تغییر» و «ثبت رویداد» باید در یک تراکنش باشند؛ انتشار پس از Commit و به‌صورت At-least-once.</td></tr><tr><td><code>R-16</code></td><td>مصرف‌کننده باید idempotent باشد</td><td>با At-least-once، تکرار اجتناب‌ناپذیر است: <code class='i'>EventId</code> را در همان تراکنشِ تغییر ذخیره کن.</td></tr><tr><td><code>R-17</code> ★</td><td>قواعد کسب‌وکار در دامنه می‌مانند</td><td>لایه‌ی اپلیکیشن هماهنگ می‌کند (تراکنش، پورت)، نه اینکه قاعده بنویسد. اگر در Handler یک <code class='i'>if</code> کسب‌وکاری دیدی، جای اشتباهی است.</td></tr><tr><td><code>R-18</code></td><td>هر Bounded Context مدل خودش را دارد</td><td>یک مدل مشترک برای «کالا» در دو Context، به مدل آنمیک مشترک می‌رسد. مدل‌ها مستقل‌اند؛ ترجمه با ACL.</td></tr><tr><td><code>R-19</code> ★</td><td>مرز را با قرارداد عمومی نگه دار</td><td>ماژول دیگران فقط <code class='i'>ICatalogApi</code> را می‌بینند، نه <code class='i'>Product</code> و نه <code class='i'>CatalogDbContext</code>.</td></tr><tr><td><code>R-20</code></td><td>سرویس دامنه: بی‌حالت و بدون I/O</td><td>عملیاتی که مفهومی از دامنه است ولی مال یک موجودیت نیست. اگر به دیتابیس یا شبکه نیاز دارد، سرویس اپلیکیشن است.</td></tr><tr><td><code>R-21</code></td><td>CQRS: مدل خواندن و نوشتن جدا</td><td>خواندن Aggregate را بارگذاری نمی‌کند. دو دیتابیس لازم نیست؛ دو مدل لازم است.</td></tr><tr><td><code>R-22</code> ★</td><td>خطای قابل انتظار ≠ استثنا</td><td>«یافت نشد» و «سبد خالی است» با <code class='i'>Result</code> برمی‌گردند؛ استثنا برای شرایط غیرمنتظره است.</td></tr><tr><td><code>R-23</code> ★</td><td>زمان و تصادف را تزریق کن</td><td><code class='i'>DateTime.Now</code> و <code class='i'>Guid.NewGuid</code> درون دامنه = تست غیرقطعی. زمان را پارامتر کن، شناسه را از بیرون بده (<code class='i'>TimeProvider</code>).</td></tr><tr><td><code>R-24</code> ★</td><td>قواعد را بدون زیرساخت تست کن</td><td>اگر برای تست یک قاعده‌ی کسب‌وکار به دیتابیس نیاز داری، مدل به زیرساخت آلوده شده است.</td></tr><tr><td><code>R-25</code> ★</td><td>معماری را با تست قفل کن</td><td>قانون وابستگی و «بدون setter عمومی» را با تست معماری تضمین کن؛ وگرنه ماه سوم پروژه بی‌صدا خراب می‌شود.</td></tr></tbody></table></div>
+      <div class="warn"><b>قانون‌ها ابزارند، نه مذهب</b>
+      <p>هر قانون یک «هزینه» و یک «سود» دارد. قانونی که سودش در دامنه‌ی شما صفر است، فقط پیچیدگی است.
+      DDD همیشه پاسخ نیست: برای سیستم‌های CRUD ساده، یک لایه‌ی ساده‌ی داده کافی و درست است.</p></div></section><section class="card" id="deep"><h2 id="deep"><span class="ic">⚙</span>توضیحات فنی</h2><p class="sub">تصمیم‌های طراحی، کد و دلیل هر تصمیم</p>
+      <h2 id="write"><span class="ic">✍️</span>مدل کامل، بدون راه ورود</h2><p class="sub">از ناوردا تا فرمان</p><p>مرحله ۰۸ کاتالوگ را به یک BC مستقل تبدیل کرد، اما فقط درِ خواندن داشت. بستن این شکاف سه تصمیم دارد: فرمان‌ها درون ماژول بمانند، مخزن فقط برای Aggregate Root باشد، و واحد کار، مرز انتشار رویداد را نگه دارد.</p><div class="code"><div class="bar"><span class="f">src/AftabShop.Catalog/Domain/IProductRepository.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="c">/// &lt;summary&gt;قرارداد مخزن کالا — فقط برای Aggregate Root، بدون IQueryable.&lt;/summary&gt;</span>
+<span class="k">public</span> <span class="k">interface</span> <span class="t">IProductRepository</span>
+{
+    <span class="t">Task</span>&lt;<span class="t">Product</span>?&gt; <span class="t">FindAsync</span>(<span class="t">ProductId</span> id, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>);
+
+    <span class="c">/// قاعده‌ی یکتایی در دامنه است، ولی «چگونه پرسیده شود» کار مخزن است.</span>
+    <span class="t">Task</span>&lt;bool&gt; <span class="t">ExistsBySkuAsync</span>(string sku, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>);
+
+    <span class="t">Task</span> <span class="t">AddAsync</span>(<span class="t">Product</span> product, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>);
+}</code></pre></div><div class="code"><div class="bar"><span class="f">src/AftabShop.Catalog/Application/Products/RegisterProduct/RegisterProduct.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="t">RegisterProductCommand</span>(
+    string <span class="t">Sku</span>, string <span class="t">Title</span>, decimal <span class="t">PriceAmount</span>, string <span class="t">CurrencyCode</span>, int <span class="t">InitialStock</span>) : <span class="t">ICommand</span>&lt;<span class="t">Result</span>&lt;<span class="t">Guid</span>&gt;&gt;;
+
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">class</span> <span class="t">RegisterProductHandler</span>(
+    <span class="t">IProductRepository</span> repository, <span class="t">ICatalogUnitOfWork</span> unitOfWork, <span class="t">TimeProvider</span> clock)
+    : <span class="t">ICommandHandler</span>&lt;<span class="t">RegisterProductCommand</span>, <span class="t">Result</span>&lt;<span class="t">Guid</span>&gt;&gt;
+{
+    <span class="k">public</span> <span class="t">Task</span>&lt;<span class="t">Result</span>&lt;<span class="t">Guid</span>&gt;&gt; <span class="t">HandleAsync</span>(<span class="t">RegisterProductCommand</span> command, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>)
+        =&gt; <span class="t">DomainErrorMapper</span>.<span class="t">TryAsync</span>(<span class="k">async</span> () =&gt;
+        {
+            <span class="k">var</span> price = <span class="t">CatalogPrice</span>.<span class="t">Create</span>(command.<span class="t">PriceAmount</span>, command.<span class="t">CurrencyCode</span>);
+            <span class="k">var</span> sku = command.<span class="t">Sku</span>.<span class="t">Trim</span>().<span class="t">ToUpperInvariant</span>();
+
+            <span class="k">if</span> (<span class="k">await</span> repository.<span class="t">ExistsBySkuAsync</span>(sku, cancellationToken))
+                <span class="k">return</span> <span class="t">Result</span>.<span class="t">Failure</span>&lt;<span class="t">Guid</span>&gt;(<span class="t">ProductErrors</span>.<span class="t">DuplicateSku</span>(sku));
+
+            <span class="k">var</span> product = <span class="t">Product</span>.<span class="t">Register</span>(sku, command.<span class="t">Title</span>, price, command.<span class="t">InitialStock</span>, clock.<span class="t">GetUtcNow</span>());
+
+            <span class="k">await</span> repository.<span class="t">AddAsync</span>(product, cancellationToken);
+            <span class="k">await</span> unitOfWork.<span class="t">SaveChangesAsync</span>(cancellationToken);
+
+            <span class="k">return</span> <span class="t">Result</span>.<span class="t">Success</span>(product.<span class="t">Id</span>.<span class="t">Value</span>);
+        });
+}</code></pre></div><div class="tw"><table><thead><tr><th>تصمیم</th><th>چرا</th></tr></thead><tbody><tr><td>فرمان داخل ماژول</td><td>قرارداد عمومی پایدار می‌ماند؛ جزئیات آزادانه تغییر می‌کند</td></tr><tr><td>مخزن بدون <code>IQueryable</code></td><td>مدل دامنه به مدل دیتابیس گره نمی‌خورد</td></tr><tr><td>یکتایی SKU در دامنه/use case</td><td>«چگونه پرسیده شود» کار مخزن است، «که یکتاست» کار دامنه</td></tr><tr><td><code>Result</code> در قرارداد عمومی</td><td>لبه‌ی HTTP بدون استثنا و بدون دانش دامنه پاسخ می‌سازد</td></tr></tbody></table></div><div class="good"><b>بدهی پرداخت‌شده</b><p><code class='i'>Restock</code> قبلاً <code class='i'>InvalidOperationException</code> پرتاب می‌کرد؛ هیچ نگاشتی به <code class='i'>Error</code> نداشت، پس در API به <b>۵۰۰</b> تبدیل می‌شد. حالا <code class='i'>InvariantViolationException</code> ⇒ ۴۰۰ و <code class='i'>BusinessRuleViolationException</code> ⇒ ۴۰۹.</p></div><h2 id="invariants"><span class="ic">🧱</span>ناورداهای تازه و قاعده‌ی تغییرناپذیری واحد پول</h2><p class="sub">قاعده در دامنه، نه در Handler</p><p>هر قاعده‌ای که به <b>وضعیت فعلی</b> Aggregate وابسته است، جای‌اش دامنه است. اعتبارسنج لایه‌ی اپلیکیشن فقط شکل ورودی را می‌بیند (منفی نبودن، سه‌حرفی بودن کد پول).</p><div class="code"><div class="bar"><span class="f">src/AftabShop.Catalog/Domain/Product.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="c">/// مرحله ۱۰: قاعده‌ی تازه — واحد پول کالا پس از ثبت عوض نمی‌شود.</span>
+<span class="k">public</span> <span class="k">void</span> <span class="t">ChangePrice</span>(<span class="t">CatalogPrice</span> price, <span class="t">DateTimeOffset</span> now)
+{
+    <span class="t">Guard</span>.<span class="t">NotNull</span>(price, nameof(price));
+
+    <span class="k">if</span> (!string.<span class="t">Equals</span>(<span class="t">Price</span>.<span class="t">CurrencyCode</span>, price.<span class="t">CurrencyCode</span>, <span class="t">StringComparison</span>.<span class="t">OrdinalIgnoreCase</span>))
+        <span class="k">throw</span> <span class="k">new</span> <span class="t">BusinessRuleViolationException</span>(
+            <span class="s">&quot;product.currency_immutable&quot;</span>,
+            $<span class="s">&quot;واحد پول کالا ({Price.CurrencyCode}) قابل تغییر نیست؛ برای واحد پول دیگر کالای جدید ثبت کنید.&quot;</span>);
+
+    <span class="k">if</span> (<span class="t">Price</span> == price) <span class="k">return</span>;
+
+    <span class="t">Price</span> = price;
+    <span class="t">Raise</span>(<span class="k">new</span> <span class="t">PriceChangedDomainEvent</span>(<span class="t">Id</span>, price.<span class="t">Amount</span>, price.<span class="t">CurrencyCode</span>, now));
+}
+
+<span class="c">/// شارژ انبار: خطاها از InvalidOperationException به استثناهای دامنه منتقل شدند</span>
+<span class="c">/// تا در API به ۴۰۰/۴۰۹ ترجمه شوند، نه ۵۰۰.</span>
+<span class="k">public</span> <span class="k">void</span> <span class="t">Restock</span>(int quantity, <span class="t">DateTimeOffset</span> now)
+{
+    <span class="k">if</span> (quantity <span class="k">is</span> &lt; <span class="n">1</span> or &gt; <span class="t">MaxRestockPerOperation</span>)
+        <span class="k">throw</span> <span class="k">new</span> <span class="t">InvariantViolationException</span>(<span class="s">&quot;stock.restock_range&quot;</span>, <span class="s">&quot;...&quot;</span>);
+
+    <span class="k">if</span> (<span class="t">AvailableStock</span> + quantity &gt; <span class="t">MaxStock</span>)
+        <span class="k">throw</span> <span class="k">new</span> <span class="t">BusinessRuleViolationException</span>(<span class="s">&quot;stock.overflow&quot;</span>, <span class="s">&quot;...&quot;</span>);
+
+    <span class="t">AvailableStock</span> += quantity;
+    <span class="t">Raise</span>(<span class="k">new</span> <span class="t">StockReservedDomainEvent</span>(<span class="t">Id</span>, -quantity, <span class="t">AvailableStock</span>, now));
+}</code></pre></div><div class="tw"><table><thead><tr><th>کد خطا</th><th>نوع استثنا</th><th>HTTP</th></tr></thead><tbody><tr><td><code>stock.restock_range</code></td><td>InvariantViolationException</td><td>۴۰۰</td></tr><tr><td><code>stock.overflow</code></td><td>BusinessRuleViolationException</td><td>۴۰۹</td></tr><tr><td><code>product.currency_immutable</code></td><td>BusinessRuleViolationException</td><td>۴۰۹</td></tr><tr><td><code>product.sku_exists</code></td><td>Error.Conflict</td><td>۴۰۹</td></tr><tr><td><code>product.not_found</code></td><td>Error.NotFound</td><td>۴۰۴</td></tr></tbody></table></div><div class="warn"><b>چرا واحد پول تغییر نمی‌کند؟</b><p>سفارش‌های قبلی با قیمت و واحد پول قدیم ثبت شده‌اند. عوض‌کردن واحد پول یعنی بازنویسی تاریخ. در DDD این یک ناوردای Aggregate است، نه یک تصمیم UI: برای واحد پول دیگر، کالای جدید ثبت می‌شود.</p></div><h2 id="uow"><span class="ic">🔁</span>واحد کار کاتالوگ: ذخیره، بعد انتشار</h2><p class="sub">و چرا این‌جا Outbox نداریم</p><p>الگوی مرحله ۰۴ تکرار می‌شود، با یک تفاوت آگاهانه: این‌جا Outbox نیست. دلیلش پیامد است، نه تنبلی — از دست رفتن «تغییر قیمت» با از دست رفتن «سفارش ثبت‌شده» یکی نیست.</p><div class="code"><div class="bar"><span class="f">src/AftabShop.Catalog/Persistence/EfCatalogUnitOfWork.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="k">public</span> <span class="k">sealed</span> <span class="k">class</span> <span class="t">EfCatalogUnitOfWork</span>(
+    <span class="t">CatalogDbContext</span> dbContext, <span class="t">IDomainEventPublisher</span> domainEventPublisher, <span class="t">ILogger</span>&lt;<span class="t">EfCatalogUnitOfWork</span>&gt; logger)
+    : <span class="t">ICatalogUnitOfWork</span>
+{
+    <span class="k">public</span> <span class="k">async</span> <span class="t">Task</span>&lt;int&gt; <span class="t">SaveChangesAsync</span>(<span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>)
+    {
+        <span class="c">// رویدادها را قبل از Save جمع می‌کنیم؛ چون پس از Save موجودیت‌ها پاک می‌شوند.</span>
+        <span class="k">var</span> domainEvents = dbContext.<span class="t">ChangeTracker</span>.<span class="t">Entries</span>&lt;<span class="t">Product</span>&gt;()
+            .<span class="t">Select</span>(entry =&gt; entry.<span class="t">Entity</span>)
+            .<span class="t">OfType</span>&lt;<span class="t">IHasDomainEvents</span>&gt;()
+            .<span class="t">SelectMany</span>(entity =&gt; entity.<span class="t">DomainEvents</span>)
+            .<span class="t">ToList</span>();
+
+        <span class="k">var</span> affectedRows = <span class="k">await</span> dbContext.<span class="t">SaveChangesAsync</span>(cancellationToken);
+
+        <span class="k">if</span> (domainEvents.<span class="t">Count</span> &gt; <span class="n">0</span>)
+            <span class="k">await</span> domainEventPublisher.<span class="t">PublishAsync</span>(domainEvents, cancellationToken);   <span class="c">// پس از ذخیره</span>
+
+        <span class="k">foreach</span> (<span class="k">var</span> entry in dbContext.<span class="t">ChangeTracker</span>.<span class="t">Entries</span>&lt;<span class="t">Product</span>&gt;())
+            entry.<span class="t">Entity</span>.<span class="t">ClearDomainEvents</span>();
+
+        <span class="k">return</span> affectedRows;
+    }
+}</code></pre></div><div class="tw"><table><thead><tr><th>مرحله</th><th>چه چیزی تضمین می‌شود</th></tr></thead><tbody><tr><td>جمع‌آوری رویدادها پیش از <code>Save</code></td><td>رویدادهای <code>Save</code> نشده از دست نمی‌روند</td></tr><tr><td><code>SaveChanges</code></td><td>تغییر و رویداد در یک تراکنش می‌مانند</td></tr><tr><td>انتشار پس از ذخیره</td><td>مصرف‌کننده خبری نمی‌گیرد که ثبت نشده است</td></tr><tr><td><code>ClearDomainEvents</code></td><td>ذخیره‌ی بعدی رویدادهای قدیمی را تکرار نمی‌کند</td></tr></tbody></table></div><div class="info"><b>درس اصلی</b><p>الگو را در هر مرزی که سود دارد تکرار می‌کنیم؛ یک «الگوی مرکزی مشترک» نمی‌سازیم که همه‌ی BCها به آن وابسته شوند. اگر روزی BC دیگری به تغییر قیمت وابسته شد، همان جدول Outbox و همان At-least-once این‌جا هم تکرار می‌شود.</p></div><h2 id="auth"><span class="ic">🔐</span>JWT و سیاست نقش Admin</h2><p class="sub">چرا کلید ثابت در هدر کافی نیست</p><p>بدون احراز هویت، «مدیریت محصول» یعنی هر کسی با <code class='i'>curl</code> قیمت‌ها را عوض می‌کند. کلید ثابت در هدر هویت ندارد: نمی‌فهمیم چه کسی، با چه نقشی، تا کِی.</p><div class="code"><div class="bar"><span class="f">src/AftabShop.Api/Program.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="c">// ۵) احراز هویت JWT + مجوز نقش‌محور</span>
+<span class="k">var</span> jwtOptions = builder.<span class="t">Configuration</span>.<span class="t">GetSection</span>(<span class="t">JwtOptions</span>.<span class="t">SectionName</span>).<span class="t">Get</span>&lt;<span class="t">JwtOptions</span>&gt;() ?? <span class="k">new</span> <span class="t">JwtOptions</span>();
+
+<span class="k">if</span> (string.<span class="t">IsNullOrWhiteSpace</span>(jwtOptions.<span class="t">SigningKey</span>))
+{
+    <span class="c">// در تولید، برنامه بدون کلید بالا نمی‌آید: fail fast بهتر از اجرای ناامن است.</span>
+    <span class="k">if</span> (builder.<span class="t">Environment</span>.<span class="t">IsProduction</span>())
+        <span class="k">throw</span> <span class="k">new</span> <span class="t">InvalidOperationException</span>(<span class="s">&quot;Auth:SigningKey تنظیم نشده است؛ ...&quot;</span>);
+
+    jwtOptions.<span class="t">SigningKey</span> = <span class="s">&quot;aftabshop-development-only-signing-key-32bytes!&quot;</span>;
+}
+
+<span class="k">if</span> (<span class="t">Encoding</span>.<span class="t">UTF8</span>.<span class="t">GetByteCount</span>(jwtOptions.<span class="t">SigningKey</span>) &lt; <span class="n">32</span>)
+    <span class="k">throw</span> <span class="k">new</span> <span class="t">InvalidOperationException</span>(<span class="s">&quot;Auth:SigningKey باید حداقل ۳۲ بایت (۲۵۶ بیت) باشد.&quot;</span>);
+
+builder.<span class="t">Services</span>.<span class="t">AddAuthentication</span>(<span class="t">JwtBearerDefaults</span>.<span class="t">AuthenticationScheme</span>)
+    .<span class="t">AddJwtBearer</span>(options =&gt; options.<span class="t">TokenValidationParameters</span> = <span class="k">new</span> <span class="t">TokenValidationParameters</span>
+    {
+        <span class="t">ValidateIssuer</span> = <span class="k">true</span>,      <span class="t">ValidIssuer</span> = jwtOptions.<span class="t">Issuer</span>,
+        <span class="t">ValidateAudience</span> = <span class="k">true</span>,    <span class="t">ValidAudience</span> = jwtOptions.<span class="t">Audience</span>,
+        <span class="t">ValidateIssuerSigningKey</span> = <span class="k">true</span>,
+        <span class="t">IssuerSigningKey</span> = <span class="k">new</span> <span class="t">SymmetricSecurityKey</span>(<span class="t">Encoding</span>.<span class="t">UTF8</span>.<span class="t">GetBytes</span>(jwtOptions.<span class="t">SigningKey</span>)),
+        <span class="t">ValidateLifetime</span> = <span class="k">true</span>,               <span class="c">// توکن منقضی، مرده است</span>
+        <span class="t">ClockSkew</span> = <span class="t">TimeSpan</span>.<span class="t">FromSeconds</span>(<span class="n">30</span>),  <span class="c">// تحمل کوچک برای اختلاف ساعت</span>
+        <span class="t">RoleClaimType</span> = <span class="t">ClaimTypes</span>.<span class="t">Role</span>,
+    });
+
+builder.<span class="t">Services</span>.<span class="t">AddAuthorization</span>(options =&gt;
+    options.<span class="t">AddPolicy</span>(<span class="t">CatalogEndpoints</span>.<span class="t">AdminPolicy</span>, policy =&gt; policy.<span class="t">RequireRole</span>(<span class="s">&quot;Admin&quot;</span>)));
+
+app.<span class="t">UseAuthentication</span>();   <span class="c">// اول شناخت هویت</span>
+app.<span class="t">UseAuthorization</span>();    <span class="c">// بعد تصمیم مجوز</span></code></pre></div><div class="tw"><table><thead><tr><th>کلید ثابت در هدر</th><th>JWT</th></tr></thead><tbody><tr><td>هویت معلوم نیست</td><td>هویت (<code>sub</code>, <code>name</code>) همراه توکن است</td></tr><tr><td>نقش، پارامتر درخواست است</td><td>نقش، ادعای امضاشده است</td></tr><tr><td>لغو = عوض‌کردن کلید و شکستن همه</td><td>انقضا (<code>exp</code>) بخشی از اعتبارسنجی است</td></tr><tr><td>نیاز به مقایسه‌ی مکرر با دیتابیس</td><td>بی‌حالت (stateless) و بدون I/O</td></tr></tbody></table></div><div class="code"><div class="bar"><span class="f">src/AftabShop.Api/Endpoints/CatalogEndpoints.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="k">var</span> management = app.<span class="t">MapGroup</span>(<span class="s">&quot;/api/products&quot;</span>)
+    .<span class="t">WithTags</span>(<span class="s">&quot;مدیریت کاتالوگ&quot;</span>)
+    .<span class="t">RequireAuthorization</span>(<span class="t">AdminPolicy</span>);          <span class="c">// سیاست واحد: نقش Admin</span>
+
+management.<span class="t">MapPost</span>(<span class="s">&quot;/&quot;</span>, <span class="k">async</span> (
+        <span class="t">RegisterProductRequest</span> request, <span class="t">ICatalogApi</span> catalogApi, <span class="t">CancellationToken</span> cancellationToken) =&gt;
+    {
+        <span class="k">var</span> result = <span class="k">await</span> catalogApi.<span class="t">RegisterAsync</span>(
+            <span class="k">new</span> <span class="t">RegisterProductInput</span>(request.<span class="t">Sku</span>, request.<span class="t">Title</span>, request.<span class="t">PriceAmount</span>,
+                request.<span class="t">CurrencyCode</span>, request.<span class="t">InitialStock</span>),
+            cancellationToken);
+
+        <span class="k">return</span> result.<span class="t">ToHttpResult</span>(productId =&gt; <span class="t">Results</span>.<span class="t">Created</span>($<span class="s">&quot;/api/products/{productId}&quot;</span>, <span class="k">new</span> { productId }));
+    })
+    .<span class="t">WithName</span>(<span class="s">&quot;RegisterProduct&quot;</span>);
+
+management.<span class="t">MapPost</span>(<span class="s">&quot;/{productId:guid}/restock&quot;</span>, <span class="k">async</span> (
+        <span class="t">Guid</span> productId, <span class="t">RestockProductRequest</span> request, <span class="t">ICatalogApi</span> catalogApi, <span class="t">CancellationToken</span> cancellationToken) =&gt;
+    {
+        <span class="k">var</span> result = <span class="k">await</span> catalogApi.<span class="t">RestockAsync</span>(productId, request.<span class="t">Quantity</span>, cancellationToken);
+        <span class="k">return</span> result.<span class="t">ToHttpResult</span>(availableStock =&gt; <span class="t">Results</span>.<span class="t">Ok</span>(<span class="k">new</span> { productId, availableStock }));
+    })
+    .<span class="t">WithName</span>(<span class="s">&quot;RestockProduct&quot;</span>);</code></pre></div><div class="warn"><b>پایانه‌ی توکن توسعه</b><p><code class='i'>POST /api/auth/dev-token</code> با هدر <code class='i'>X-Dev-Key</code> توکن می‌دهد. برای آموزش و تست لازم است، ولی در تولید یعنی «هر کسی می‌تواند Admin شود». به همین دلیل سیم‌کشی‌اش مشروط به <code class='i'>IsDevelopment()</code> است و کلیدش در <code class='i'>appsettings.Development.json</code> می‌نشیند، نه در کد. در تولید، IdP واقعی جای <code class='i'>JwtTokenService</code> را می‌گیرد.</p></div><h2 id="endpoints"><span class="ic">🚏</span>پایانه‌های مدیریتی</h2><p class="sub">مسیر، متد و کد وضعیت</p><p>خواندن عمومی می‌ماند، نوشتن محدود به نقش مدیر می‌شود. دو انتخاب طراحی که ارزش توضیح دارند: <code class='i'>PATCH</code> به‌جای <code class='i'>PUT</code>، و <code class='i'>POST …/deactivate</code> به‌جای <code class='i'>PATCH { isActive }</code>.</p><div class="tw"><table><thead><tr><th>متد و مسیر</th><th>دسترسی</th><th>موفق</th><th>خطا</th></tr></thead><tbody><tr><td><code>GET /api/products</code></td><td>عمومی</td><td>۲۰۰</td><td>—</td></tr><tr><td><code>GET /api/products/{id}</code></td><td>عمومی</td><td>۲۰۰</td><td>۴۰۴</td></tr><tr><td><code>GET /api/products/{id}/stock</code></td><td>عمومی</td><td>۲۰۰</td><td>—</td></tr><tr><td><code>GET /api/products/manage</code></td><td>Admin</td><td>۲۰۰</td><td>۴۰۱/۴۰۳</td></tr><tr><td><code>POST /api/products</code></td><td>Admin</td><td>۲۰۱ + Location</td><td>۴۰۰، ۴۰۹</td></tr><tr><td><code>PATCH /api/products/{id}</code></td><td>Admin</td><td>۲۰۴</td><td>۴۰۰، ۴۰۴، ۴۰۹</td></tr><tr><td><code>POST /api/products/{id}/restock</code></td><td>Admin</td><td>۲۰۰</td><td>۴۰۰، ۴۰۴، ۴۰۹</td></tr><tr><td><code>POST /api/products/{id}/deactivate</code></td><td>Admin</td><td>۲۰۴</td><td>۴۰۴</td></tr><tr><td><code>POST /api/products/{id}/activate</code></td><td>Admin</td><td>۲۰۴</td><td>۴۰۴</td></tr></tbody></table></div><div class="good"><b>چرا گذار، نه پرچم؟</b><p><code class='i'>isActive: false</code> یک پرچم است؛ <code class='i'>deactivate</code> یک قصد کسب‌وکار با مجوز، پیامد و رویداد جداگانه. همان درس مرحله ۰۳ درباره‌ی وضعیت سفارش، این‌بار روی کالا.</p></div><h2 id="tests"><span class="ic">🧪</span>تست‌ها: ۱۰۵ → ۱۳۵</h2><p class="sub">از ناوردا تا مرز امنیتی</p><p>تست هندلر با <code class='i'>new RegisterProductHandler(fakeRepo, fakeUow)</code> زنجیره را نمی‌آزماید: اگر هندلر در DI ثبت نشود، همه سبز می‌مانند و برنامه در اجرا می‌شکند. پس بستر تست، همان اسکن DI واقعی را تکرار می‌کند.</p><div class="code"><div class="bar"><span class="f">tests/AftabShop.Catalog.Tests/CatalogTestHost.cs · ProductManagementTests.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="k">foreach</span> (<span class="k">var</span> type in typeof(<span class="t">ICatalogUnitOfWork</span>).<span class="t">Assembly</span>.<span class="t">GetTypes</span>()
+             .<span class="t">Where</span>(type =&gt; type <span class="k">is</span> { <span class="t">IsClass</span>: <span class="k">true</span>, <span class="t">IsAbstract</span>: <span class="k">false</span> } &amp;&amp; !type.<span class="t">IsGenericTypeDefinition</span>))
+{
+    <span class="k">foreach</span> (<span class="k">var</span> serviceType in type.<span class="t">GetInterfaces</span>().<span class="t">Where</span>(<span class="t">IsPipelineContract</span>))
+        services.<span class="t">AddScoped</span>(serviceType, type);        <span class="c">// همان اسکن DI واقعی</span>
+}
+
+[<span class="t">Fact</span>]
+<span class="k">public</span> <span class="k">async</span> <span class="t">Task</span> رویدادهای_دامنه_پس_از_ذخیره_منتشر_و_سپس_پاک_می‌شوند()
+{
+    <span class="k">using</span> <span class="k">var</span> host = <span class="k">new</span> <span class="t">CatalogTestHost</span>();
+    <span class="k">var</span> productId = <span class="k">await</span> host.<span class="t">SeedProductAsync</span>();
+    <span class="t">Assert</span>.<span class="t">Single</span>(host.<span class="t">Publisher</span>.<span class="t">Published</span>.<span class="t">OfType</span>&lt;<span class="t">ProductRegisteredDomainEvent</span>&gt;());
+
+    <span class="k">await</span> host.<span class="t">Api</span>.<span class="t">ChangePriceAsync</span>(productId, 500_000m, <span class="s">&quot;IRR&quot;</span>);
+    <span class="k">await</span> host.<span class="t">Api</span>.<span class="t">DeactivateAsync</span>(productId);
+
+    <span class="t">Assert</span>.<span class="t">Single</span>(host.<span class="t">Publisher</span>.<span class="t">Published</span>.<span class="t">OfType</span>&lt;<span class="t">PriceChangedDomainEvent</span>&gt;());
+    <span class="t">Assert</span>.<span class="t">Single</span>(host.<span class="t">Publisher</span>.<span class="t">Published</span>.<span class="t">OfType</span>&lt;<span class="t">ProductDeactivatedDomainEvent</span>&gt;());
+}</code></pre></div><div class="code"><div class="bar"><span class="f">tests/AftabShop.Api.Tests/ProductAdminApiTests.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code>[<span class="t">Theory</span>]
+[<span class="t">InlineData</span>(<span class="s">&quot;Admin&quot;</span>,    <span class="t">HttpStatusCode</span>.<span class="t">Created</span>)]
+[<span class="t">InlineData</span>(<span class="s">&quot;Customer&quot;</span>, <span class="t">HttpStatusCode</span>.<span class="t">Forbidden</span>)]
+<span class="k">public</span> <span class="k">async</span> <span class="t">Task</span> فقط_مدیر_می_تواند_کالا_ثبت_کند(string role, <span class="t">HttpStatusCode</span> expected)
+{
+    <span class="k">var</span> client = <span class="t">CreateClient</span>(<span class="k">await</span> <span class="t">GetTokenAsync</span>(role));
+
+    <span class="k">var</span> response = <span class="k">await</span> client.<span class="t">PostAsJsonAsync</span>(<span class="s">&quot;/api/products&quot;</span>, <span class="t">NewProduct</span>($<span class="s">&quot;SEC-{Guid.NewGuid():N}&quot;</span>[..<span class="n">12</span>]));
+
+    <span class="t">Assert</span>.<span class="t">Equal</span>(expected, response.<span class="t">StatusCode</span>);
+}
+
+[<span class="t">Fact</span>]
+<span class="k">public</span> <span class="k">async</span> <span class="t">Task</span> بدون_توکن_۴۰۱_و_با_توکن_منقضی_هم_۴۰۱()
+{
+    <span class="k">var</span> anonymous = <span class="t">CreateClient</span>(token: <span class="k">null</span>);
+    <span class="t">Assert</span>.<span class="t">Equal</span>(<span class="t">HttpStatusCode</span>.<span class="t">Unauthorized</span>,
+        (<span class="k">await</span> anonymous.<span class="t">PostAsJsonAsync</span>(<span class="s">&quot;/api/products&quot;</span>, <span class="t">NewProduct</span>(<span class="s">&quot;SEC-ANON&quot;</span>))).<span class="t">StatusCode</span>);
+
+    <span class="k">var</span> options = factory.<span class="t">Services</span>.<span class="t">GetRequiredService</span>&lt;<span class="t">IOptions</span>&lt;<span class="t">JwtOptions</span>&gt;&gt;().<span class="t">Value</span>;
+    <span class="k">var</span> expired = <span class="t">CreateToken</span>(options.<span class="t">SigningKey</span>, <span class="t">DateTime</span>.<span class="t">UtcNow</span>.<span class="t">AddMinutes</span>(-<span class="n">10</span>));
+
+    <span class="t">Assert</span>.<span class="t">Equal</span>(<span class="t">HttpStatusCode</span>.<span class="t">Unauthorized</span>,
+        (<span class="k">await</span> <span class="t">CreateClient</span>(expired).<span class="t">PostAsJsonAsync</span>(<span class="s">&quot;/api/products&quot;</span>, <span class="t">NewProduct</span>(<span class="s">&quot;SEC-OLD&quot;</span>))).<span class="t">StatusCode</span>);
+}</code></pre></div><div class="tw"><table><thead><tr><th>پروژه</th><th>قبل</th><th>بعد</th></tr></thead><tbody><tr><td><code>AftabShop.Catalog.Tests</code></td><td>۱۴</td><td><b>۳۴</b></td></tr><tr><td><code>AftabShop.Api.Tests</code></td><td>۶</td><td><b>۱۶</b></td></tr><tr><td>مجموع</td><td>۱۰۵</td><td><b>۱۳۵</b></td></tr></tbody></table></div><div class="warn"><b>یک تست شکننده که اصلاح شد</b><p>تست «موجودی پس از ثبت سفارش کم می‌شود» به ترتیب اجرا وابسته بود: چند تست، موجودی یک کالای مشترک را مصرف می‌کردند و اگر به صفر می‌رسید، انتظار <code class='i'>-۲</code> بی‌معنا می‌شد. حالا خود تست، موجودی را با پایانه‌ی مدیریتی به سطح مشخص می‌رساند — هدیه‌ی جانبی مرحله ۱۰ به تست‌های مرحله ۰۹.</p></div><h2 id="wrap"><span class="ic">🎯</span>جمع‌بندی: قابلیت = فرمان + مرز + مجوز + تست</h2><p class="sub">مرحله ۱۰ چه چیزی را واقعاً کامل کرد</p><p>این مرحله الگوی تازه‌ای به معماری اضافه نکرد؛ آن را <b>کامل</b> کرد. دامنه‌ای که فرمان ندارد، مرز امنیتی ندارد و تست ندارد، در نمودار زیباست و در عمل بی‌فایده.</p><div class="tw"><table><thead><tr><th>قبلاً</th><th>الان</th></tr></thead><tbody><tr><td><code>ICatalogApi</code> فقط خواندن</td><td>خواندن + شش فرمان نوشتن با <code>Result</code></td></tr><tr><td>بدون <code>IProductRepository</code></td><td>مخزن + واحد کار مستقل ماژول</td></tr><tr><td><code>InvalidOperationException</code> در Restock</td><td>استثناهای دامنه با کد ماشین‌خوان ⇒ ۴۰۰/۴۰۹</td></tr><tr><td>رویداد تقلبی <code>StockReserved(…, 0, …)</code></td><td><code>ProductRegistered</code> / <code>ProductDeactivated</code></td></tr><tr><td>پایانه‌های مدیریتی: هیچ</td><td>شش پایانه با JWT + سیاست Admin</td></tr><tr><td>۱۰۵ تست</td><td>۱۳۵ تست</td></tr></tbody></table></div><div class="good"><b>یک جمله برای بردن</b><p><b>قابلیت، یعنی فرمان + مرز + مجوز + تست.</b> اگر یکی از این چهار نباشد، چیزی که ساخته‌اید کد است، نه قابلیت.</p></div></section><section class="card" id="files"><h2 id="files"><span class="ic">🗂</span>نقشه‌ی فایل‌ها</h2><p class="sub">کجای کد چه چیزی است</p>
+      <div class="tree">stages/10-catalog-management/
+├─ src/AftabShop.Catalog/
+│  ├─ Domain/
+│  │  ├─ Product.cs                        ← ناورداهای تازه، ChangeTitle، Activate/Deactivate
+│  │  ├─ IProductRepository.cs             ← پورت مخزن
+│  │  ├─ ICatalogUnitOfWork.cs             ← پورت واحد کار ماژول
+│  │  └─ Events/ProductLifecycleEvents.cs  ← ProductRegistered / ProductDeactivated
+│  ├─ Application/Products/
+│  │  ├─ ProductErrors.cs                  ← خطاهای ماژول با کد یکتا
+│  │  ├─ ProductValidators.cs              ← اعتبارسنج شکل ورودی (۴ فرمان)
+│  │  ├─ RegisterProduct/ ChangeProductPrice/ ChangeProductTitle/
+│  │  ├─ RestockProduct/ ProductActivation/ ← شش فرمان + هندلرها
+│  │  └─ ...
+│  ├─ Contracts/ICatalogApi.cs             ← قرارداد عمومی، حالا نوشتنی
+│  └─ Persistence/
+│     ├─ Repositories/EfProductRepository.cs
+│     ├─ EfCatalogUnitOfWork.cs            ← ذخیره، بعد انتشار، بعد پاک‌سازی
+│     └─ CatalogApi.cs                     ← ترجمه‌ی قرارداد به Command
+├─ src/AftabShop.Api/
+│  ├─ Auth/JwtOptions.cs · JwtTokenService.cs · AuthEndpoints.cs
+│  ├─ Contracts/CatalogContracts.cs        ← DTOهای HTTP
+│  ├─ Endpoints/CatalogEndpoints.cs        ← ۹ پایانه (۳ عمومی + ۶ مدیریتی)
+│  ├─ Http/ResultHttpExtensions.cs         ← میان‌بر ToProblem
+│  └─ Program.cs                           ← AddJwtBearer + سیاست Admin
+├─ tests/AftabShop.Catalog.Tests/
+│  ├─ CatalogTestHost.cs                   ← DI واقعی + ساعت ثابت + ناشر ثبت‌کننده
+│  ├─ ProductTests.cs                      ← ۱۷ تست دامنه (۳ تازه)
+│  └─ ProductManagementTests.cs            ← ۱۷ تست use case
+├─ tests/AftabShop.Api.Tests/
+│  ├─ ApiTestAuth.cs                       ← توکن از مسیر رسمی
+│  └─ ProductAdminApiTests.cs              ← ۱۰ تست امنیت و جریان مدیریت
+└─ docs/10-catalog-management.md           ← همان مستند، نسخه‌ی متنی</div>
+      <p class="muted">برای دیدن تفاوت با مرحله‌ی بعد:
+      <code class="i">diff -ru stages/10-catalog-management/src stages/NEXT/src</code></p></section><section class="card" id="check"><h2 id="check"><span class="ic">✔</span>چک‌لیست و دام‌های مرحله</h2><p class="sub">پیش از رفتن به مرحله‌ی بعد، این‌ها را بررسی کنید</p>
+      <h3>چک‌لیست پذیرش</h3><ul class="check"><li><span><code class='i'>dotnet test</code> → ۱۳۵ تست سبز (۴۵ دامنه، ۱۸ اپلیکیشن، ۱۴ زیرساخت، ۳۴ کاتالوگ، ۸ معماری، ۱۶ API).</span></li><li><span><code class='i'>POST /api/products</code> بدون توکن → ۴۰۱؛ با نقش <code class='i'>Customer</code> → ۴۰۳؛ با <code class='i'>Admin</code> → ۲۰۱.</span></li><li><span>کد کالای تکراری → ۴۰۹ با <code class='i'>code = product.sku_exists</code>.</span></li><li><span>شارژ انبار بیش از سقف → ۴۰۹ با <code class='i'>code = stock.overflow</code> (نه ۵۰۰).</span></li><li><span>تغییر واحد پول → ۴۰۹ با <code class='i'>code = product.currency_immutable</code>.</span></li><li><span>پنج فرمان مدیریتی روی کالای ناموجود → ۴۰۴ با <code class='i'>code = product.not_found</code>.</span></li><li><span>خروج از فروش: حذف از فهرست عمومی، ماندن در <code class='i'>GET /api/products/manage</code>؛ بازگشت، آن را برمی‌گرداند.</span></li><li><span>رویدادهای <code class='i'>ProductRegistered</code> و <code class='i'>ProductDeactivated</code> پس از ذخیره منتشر و سپس پاک می‌شوند.</span></li><li><span>بیلد بدون هشدار (<code class='i'>0 Warning(s)</code>)؛ آسیب‌پذیری گذرای <code class='i'>Microsoft.Bcl.Cryptography</code> با پین صریح بسته شد.</span></li><li><span>تگ <code class='i'>stage-10</code> روی همین وضعیت.</span></li></ul>
+      <h3>اشتباهات رایجی که این مرحله از آن‌ها پرهیز می‌کند</h3><ul><li><b>فرمان ثبت‌نشده در DI</b>: «هیچ هندلری برای X ثبت نشده است» در زمان اجرا — با اسکن اسمبلی و تست مسیر کامل ببندید.</li><li><b><code>InvalidOperationException</code> در دامنه</b>: ورودی نامعتبر به ۵۰۰ تبدیل می‌شود؛ از استثناهای دامنه استفاده کنید.</li><li><b>کلید امضا در کد</b>: هر کسی که کد را ببیند می‌تواند توکن جعل کند؛ پیکربندی + fail fast.</li><li><b>پایانه‌ی توکن توسعه در تولید</b>: هر کسی Admin می‌شود؛ سیم‌کشی مشروط به Development.</li><li><b>فراموش‌کردن <code>ClearDomainEvents</code></b>: رویدادها در ذخیره‌ی بعدی دوباره منتشر می‌شوند.</li><li><b>پایانه‌ی مدیریتی بدون تست ۴۰۳</b>: ۴۰۱ را می‌گیرید، اما سیاست نقش را هرگز نمی‌آزمایید.</li><li><b>تست وابسته به ترتیب</b>: هر تست باید وضعیت خودش را بسازد، نه به باقی‌مانده‌ی تست قبلی تکیه کند.</li></ul></section><section class="card" id="refs"><h2 id="refs"><span class="ic">📚</span>منابع و مراجع</h2><p class="sub">هر ادعا در این سند ریشه در یکی از این منابع دارد</p>
+      <div class="refs"><div class="ref"><div class="n">1</div><div>
+          <b>Domain-Driven Design: Tackling Complexity in the Heart of Software</b><div class="meta">Eric Evans — Addison-Wesley, 2003 (کتاب آبی)</div>
+          <a href="https://www.domainlanguage.com/ddd/" target="_blank" rel="noopener">https://www.domainlanguage.com/ddd/</a>
+          <div class="why">منبع اصلی مفاهیم Aggregate، Bounded Context، زبان فراگیر و مدل غنی.</div></div></div><div class="ref"><div class="n">2</div><div>
+          <b>Implementing Domain-Driven Design</b><div class="meta">Vaughn Vernon — Addison-Wesley, 2013 (کتاب قرمز)</div>
+          <a href="https://www.informit.com/store/implementing-domain-driven-design-9780321834577" target="_blank" rel="noopener">https://www.informit.com/store/implementing-domain-driven-design-9780321834577</a>
+          <div class="why">پل نظریه تا کد: اندازه‌ی Aggregate، Repository، Domain Event و Context Mapping.</div></div></div><div class="ref"><div class="n">3</div><div>
+          <b>Enterprise Craftsmanship — مقالات Vladimir Khorikov</b><div class="meta">مجموعه مقالات</div>
+          <a href="https://enterprisecraftsmanship.com/" target="_blank" rel="noopener">https://enterprisecraftsmanship.com/</a>
+          <div class="why">الگوی Result، Specification، و مرز «خطای قابل انتظار/استثنا».</div></div></div><div class="ref"><div class="n">4</div><div>
+          <b>CQRS</b><div class="meta">Martin Fowler — bliki</div>
+          <a href="https://martinfowler.com/bliki/CQRS.html" target="_blank" rel="noopener">https://martinfowler.com/bliki/CQRS.html</a>
+          <div class="why">مرزهای CQRS و هشدار درباره‌ی پیچیدگی زودهنگام.</div></div></div><div class="ref"><div class="n">5</div><div>
+          <b>Pattern: Database per service</b><div class="meta">Chris Richardson — microservices.io</div>
+          <a href="https://microservices.io/patterns/data/database-per-service.html" target="_blank" rel="noopener">https://microservices.io/patterns/data/database-per-service.html</a>
+          <div class="why">چرا هر Bounded Context مالک داده‌ی خودش است.</div></div></div><div class="ref"><div class="n">6</div><div>
+          <b>RFC 7519 — JSON Web Token (JWT)</b><div class="meta">IETF — استاندارد</div>
+          <a href="https://datatracker.ietf.org/doc/html/rfc7519" target="_blank" rel="noopener">https://datatracker.ietf.org/doc/html/rfc7519</a>
+          <div class="why">ساختار توکن، ادعاهای استاندارد (sub/exp/iss/aud) و معنای امضا.</div></div></div><div class="ref"><div class="n">7</div><div>
+          <b>احراز هویت و مجوز در ASP.NET Core</b><div class="meta">Microsoft Learn</div>
+          <a href="https://learn.microsoft.com/aspnet/core/security/authentication/" target="_blank" rel="noopener">https://learn.microsoft.com/aspnet/core/security/authentication/</a>
+          <div class="why">JwtBearer، سیاست‌های مجوز (Policy) و ترتیب UseAuthentication/UseAuthorization.</div></div></div><div class="ref"><div class="n">8</div><div>
+          <b>پیکربندی JwtBearerHandler</b><div class="meta">Microsoft Learn</div>
+          <a href="https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication" target="_blank" rel="noopener">https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication</a>
+          <div class="why">TokenValidationParameters و نکته‌های ClockSkew و RoleClaimType.</div></div></div><div class="ref"><div class="n">9</div><div>
+          <b>Minimal APIs</b><div class="meta">Microsoft Learn — ASP.NET Core</div>
+          <a href="https://learn.microsoft.com/aspnet/core/fundamentals/minimal-apis" target="_blank" rel="noopener">https://learn.microsoft.com/aspnet/core/fundamentals/minimal-apis</a>
+          <div class="why">Route Groups، TypedResults و فیلترها.</div></div></div><div class="ref"><div class="n">10</div><div>
+          <b>Integration tests در ASP.NET Core</b><div class="meta">Microsoft Learn</div>
+          <a href="https://learn.microsoft.com/aspnet/core/test/integration-tests" target="_blank" rel="noopener">https://learn.microsoft.com/aspnet/core/test/integration-tests</a>
+          <div class="why">WebApplicationFactory و الگوی تست انتها-به-انتها.</div></div></div><div class="ref"><div class="n">11</div><div>
+          <b>TimeProvider</b><div class="meta">Microsoft Learn — .NET 8+</div>
+          <a href="https://learn.microsoft.com/dotnet/api/system.timeprovider" target="_blank" rel="noopener">https://learn.microsoft.com/dotnet/api/system.timeprovider</a>
+          <div class="why">جایگزین DateTime.Now برای تست‌پذیری زمان.</div></div></div><div class="ref"><div class="n">12</div><div>
+          <b>xUnit.net</b><div class="meta">مستندات رسمی</div>
+          <a href="https://xunit.net/" target="_blank" rel="noopener">https://xunit.net/</a>
+          <div class="why">چارچوب تست استفاده‌شده در همه‌ی مراحل.</div></div></div></div>
+      <div class="note"><b>چطور منبع را به کار ببرید؟</b>
+      <p>اگر جایی از این سند با منبع اصلی تفاوت داشت، به منبع اصلی تکیه کنید و تفاوت را در تیم به بحث بگذارید؛
+      DDD در جزئیات (مثل «اندازه‌ی Aggregate») نظر یکسان ندارد و تصمیم باید بر اساس دامنه‌ی خودتان گرفته شود.</p></div></section>
+    <div class="nav2"><a href="09-testing-and-delivery.html"><div class="lbl">→ مرحله‌ی قبل</div><div class="ttl">۰۹ — تست معماری و تحویل</div></a><a class="next" href="index.html"><div class="lbl">پایان دوره ←</div><div class="ttl">بازگشت به فهرست</div></a></div>
+    <footer class="foot">
+      دوره‌ی DDD کدمحور با .NET 10 · پروژه‌ی آفتاب‌شاپ · ۱۴۰۴/۱۰/۰۵ — 2026-12-26<br>
+      این سند مستقل و آفلاین است: بدون CDN، بدون فونت خارجی، بدون شبکه. مرجع کد: <code class="i">stages/10-catalog-management</code>
+    </footer>
+  </main>
+</div>
+<button class="totop" title="بازگشت به بالا">↑</button>
+
+<script>
+(function(){
+  // تم روشن/تاریک
+  var root=document.documentElement;
+  try{ var saved=localStorage.getItem('ddd-theme'); if(saved) root.setAttribute('data-theme',saved); }catch(e){}
+  document.addEventListener('click',function(e){
+    var t=e.target.closest('[data-act]'); if(!t) return;
+    var act=t.getAttribute('data-act');
+    if(act==='theme'){
+      var next = root.getAttribute('data-theme')==='dark' ? 'light':'dark';
+      root.setAttribute('data-theme',next);
+      try{ localStorage.setItem('ddd-theme',next); }catch(e){}
+    }
+    if(act==='print'){ window.print(); }
+    if(act==='copy'){
+      var pre=t.closest('.code').querySelector('pre');
+      var txt=pre.innerText;
+      if(navigator.clipboard){ navigator.clipboard.writeText(txt); }
+      t.textContent='کپی شد ✓'; setTimeout(function(){ t.textContent='کپی'; },1400);
+    }
+  });
+  // نوار پیشرفت
+  var bar=document.getElementById('progress');
+  var toTop=document.querySelector('.totop');
+  window.addEventListener('scroll',function(){
+    var h=document.documentElement;
+    var p=(h.scrollTop)/(h.scrollHeight-h.clientHeight)*100;
+    if(bar) bar.style.width=p+'%';
+    if(toTop) toTop.classList.toggle('show', h.scrollTop>600);
+  },{passive:true});
+  if(toTop) toTop.addEventListener('click',function(){ window.scrollTo({top:0,behavior:'smooth'}); });
+  // فهرست مطالب + ردیابی
+  var main=document.querySelector('main');
+  var toc=document.querySelector('.toc-links');
+  if(main && toc){
+    var heads=main.querySelectorAll('section.card > h2, section.card h3');
+    heads.forEach(function(h,i){
+      if(!h.id) h.id='h-'+i;
+      var a=document.createElement('a');
+      a.href='#'+h.id; a.textContent=h.getAttribute('data-toc')||h.textContent.trim();
+      if(h.tagName==='H3') a.className='sub';
+      toc.appendChild(a);
+    });
+    var links=toc.querySelectorAll('a');
+    var obs=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){
+          links.forEach(function(l){ l.classList.remove('active'); });
+          var active=toc.querySelector('a[href="#'+en.target.id+'"]');
+          if(active) active.classList.add('active');
+        }
+      });
+    },{rootMargin:'-90px 0px -75% 0px'});
+    heads.forEach(function(h){ obs.observe(h); });
+  }
+})();
+</script>
+
+</body></html>

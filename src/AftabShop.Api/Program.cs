@@ -1,4 +1,7 @@
 using System.Reflection;
+using System.Security.Claims;
+using System.Text;
+using AftabShop.Api.Auth;
 using AftabShop.Api.Endpoints;
 using AftabShop.Api.Http;
 using AftabShop.Application.Abstractions;
@@ -9,7 +12,9 @@ using AftabShop.Catalog.Persistence;
 using AftabShop.Infrastructure.DependencyInjection;
 using AftabShop.Integration;
 using AftabShop.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -54,9 +59,57 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddOpenApi();
 
+// ۵) احراز هویت JWT + مجوز نقش‌محور (مرحله ۱۰)
+//    چرا JWT و نه کلید ساده در هدر؟ چون کلید ثابت، «هویت» ندارد: نمی‌فهمیم چه کسی، با چه نقشی،
+//    تا کِی دسترسی دارد. توکن سه چیز را با خود می‌آورد: هویت (sub)، نقش (role) و انقضا (exp).
+var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+
+if (string.IsNullOrWhiteSpace(jwtOptions.SigningKey))
+{
+    // در تولید، برنامه بدون کلید بالا نمی‌آید: fail fast بهتر از اجرای ناامن است.
+    if (builder.Environment.IsProduction())
+        throw new InvalidOperationException("Auth:SigningKey تنظیم نشده است؛ برنامه در محیط Production بدون کلید امضا اجرا نمی‌شود.");
+
+    jwtOptions.SigningKey = "aftabshop-development-only-signing-key-32bytes!";
+}
+
+if (Encoding.UTF8.GetByteCount(jwtOptions.SigningKey) < 32)
+    throw new InvalidOperationException("Auth:SigningKey باید حداقل ۳۲ بایت (۲۵۶ بیت) باشد.");
+
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IOptions<JwtOptions>>(
+    Microsoft.Extensions.Options.Options.Create(jwtOptions));
+builder.Services.AddSingleton<JwtTokenService>();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtOptions.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey)),
+            ValidateLifetime = true,               // توکن منقضی، مرده است
+            ClockSkew = TimeSpan.FromSeconds(30),  // تحمل کوچک برای اختلاف ساعت
+            RoleClaimType = ClaimTypes.Role,
+        };
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    // سیاست «Admin» تنها جای تصمیم درباره‌ی دسترسی است؛ پایانه‌ها فقط به آن ارجاع می‌دهند.
+    options.AddPolicy(CatalogEndpoints.AdminPolicy, policy => policy.RequireRole("Admin"));
+});
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
+
+// ترتیب اجباری: اول شناخت هویت، بعد تصمیم مجوز.
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
@@ -83,6 +136,10 @@ app.MapGet("/health", () => TypedResults.Ok(new { status = "ok", at = DateTimeOf
 foreach (var endpointType in typeof(Program).Assembly.GetTypes()
              .Where(type => typeof(IEndpoint).IsAssignableFrom(type) && type is { IsAbstract: false, IsInterface: false }))
 {
+    // پایانه‌ی صدور توکن توسعه هرگز در محیط‌های غیر Development سیم‌کشی نمی‌شود.
+    if (endpointType == typeof(AuthEndpoints) && !app.Environment.IsDevelopment())
+        continue;
+
     ((IEndpoint)Activator.CreateInstance(endpointType)!).MapEndpoint(app);
 }
 

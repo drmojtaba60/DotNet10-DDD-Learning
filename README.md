@@ -34,7 +34,7 @@ dotnet run --project src/AftabShop.Api   # از مرحله ۰۵ به بعد
 
 ---
 
-## ۳. نقشه‌ی راه (۹ مرحله)
+## ۳. نقشه‌ی راه (۱۰ مرحله)
 
 | مرحله | نام مرحله | تمرکز | خروجی قابل لمس |
 |---|---|---|---|
@@ -47,16 +47,17 @@ dotnet run --project src/AftabShop.Api   # از مرحله ۰۵ به بعد
 | **۰۷** | `outbox-integration-events` | رویداد دامنه → رویداد یکپارچه‌سازی، Outbox، پردازشگر پس‌زمینه | انتشار قابل‌اعتماد رویدادها (At-least-once) |
 | **۰۸** | `bounded-contexts-acl` | جداسازی دو Bounded Context، لایه‌ی مبدل (ACL)، ماژولار مونولیت | کاتالوگ و سفارش به‌صورت ماژول‌های مستقل |
 | **۰۹** | `testing-and-delivery` | استراتژی تست، تست معماری، Docker، CI | پروژه‌ی نهایی + استقرار |
+| **۱۰** | `catalog-management` | مدیریت محصولات (۶ فرمان)، مخزن و واحد کار کاتالوگ، **JWT + سیاست نقش Admin** | کاتالوگ نوشتنی با ۹ پایانه و مرز امنیتی |
 
-**وضعیت:** همه‌ی ۹ مرحله ساخته، اجرا و تست شده‌اند — **۱۰۵ تست، همه سبز** (روی .NET 10.0.405).
+**وضعیت:** همه‌ی ۱۰ مرحله ساخته، اجرا و تست شده‌اند — **۱۳۵ تست، همه سبز** (روی .NET 10.0.405).
 
 هر مرحله در `stages/NN-<name>/` قرار دارد و دو مستند دارد:
 `docs/NN-<name>.md` (متنی) و `docs/html/NN-<name>.html` (مرجع HTML مستقل و آفلاین).
 
 > 📦 **مخزن GitHub:** [drmojtaba60/DotNet10-DDD-Learning](https://github.com/drmojtaba60/DotNet10-DDD-Learning)
-> — شاخه‌ی `master` · تگ‌های `stage-01`…`stage-09` (هر تگ = یک مرحله‌ی کامل) · ۱۰۵ تست سبز روی کلون تازه.
+> — شاخه‌ی `master` · تگ‌های `stage-01`…`stage-10` (هر تگ = یک مرحله‌ی کامل) · ۱۳۵ تست سبز روی کلون تازه.
 
-> 🌐 **مرجع HTML دوره:** [`docs/html/index.html`](docs/html/index.html) — نُه سند مستقل + یک صفحه‌ی فهرست.
+> 🌐 **مرجع HTML دوره:** [`docs/html/index.html`](docs/html/index.html) — ده سند مستقل + یک صفحه‌ی فهرست.
 > هر سند شامل **کلیات، کلیدواژه‌ها، قوانین و قواعد کامل DDD (۲۵ قانون با شناسه)، توضیحات فنی با کد، نقشه‌ی فایل‌ها، چک‌لیست و مراجع** است؛
 > بدون CDN و فونت خارجی، تم روشن/تاریک، قابل چاپ و PDF. ساخت مجدد: `python3 docs/html/build.py`.
 
@@ -73,18 +74,19 @@ ddd-dotnet10/
     ├── 01-domain-core/              ← پروژه‌ی کامل همان مرحله (AftabShop.slnx + README)
     ├── 02-rich-domain-model/
     ├── ...
-    └── 09-testing-and-delivery/     ← پروژه‌ی نهایی (+ Dockerfile و CI)
+    ├── 09-testing-and-delivery/     ← تست معماری، Docker و CI
+    └── 10-catalog-management/       ← پروژه‌ی نهایی (+ مدیریت محصولات و JWT)
 ```
 
 ### جدول تست‌ها به تفکیک مرحله
 
-| مرحله | ۰۱ | ۰۲ | ۰۳ | ۰۴ | ۰۵ | ۰۶ | ۰۷ | ۰۸ | ۰۹ |
-|---|---|---|---|---|---|---|---|---|---|
-| تعداد تست | ۳۰ | ۴۵ | ۵۸ | ۶۵ | ۶۵ | ۷۰ | ۷۵ | ۸۹ | **۱۰۵** |
+| مرحله | ۰۱ | ۰۲ | ۰۳ | ۰۴ | ۰۵ | ۰۶ | ۰۷ | ۰۸ | ۰۹ | ۱۰ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| تعداد تست | ۳۰ | ۴۵ | ۵۸ | ۶۵ | ۶۵ | ۷۰ | ۷۵ | ۸۹ | ۱۰۵ | **۱۳۵** |
 
 ---
 
-## ۴. معماری هدف (مرحله ۰۹)
+## ۴. معماری هدف (مرحله ۱۰)
 
 ```
                  ┌──────────────────────────────────────────────┐
@@ -105,7 +107,7 @@ ddd-dotnet10/
 ```
 
 قانون وابستگی: **Domain → (هیچ)**، **Application → Domain**، **Infrastructure → Application + Domain**، **Api → Application (+ Infrastructure برای Composition Root)**.
-این قانون در مرحله ۰۹ با «تست معماری» به‌صورت خودکار تضمین می‌شود.
+این قانون در مرحله ۰۹ با «تست معماری» به‌صورت خودکار تضمین می‌شود؛ و از مرحله ۱۰ نوشتن در ماژول کاتالوگ هم فقط از `ICatalogApi` می‌گذرد.
 
 ---
 
@@ -143,9 +145,9 @@ diff -ru stages/01-domain-core/src stages/02-rich-domain-model/src
 ## ۷. اجرای سریع پروژه‌ی نهایی
 
 ```bash
-cd stages/09-testing-and-delivery
+cd stages/10-catalog-management
 
-dotnet test                              # ۱۰۵ تست
+dotnet test                              # ۱۳۵ تست
 dotnet run --project src/AftabShop.Api   # http://localhost:5080
 # مستندات OpenAPI: http://localhost:5080/openapi/v1.json
 
@@ -162,6 +164,18 @@ curl -X POST http://localhost:5080/api/orders -H 'Content-Type: application/json
 # سپس: خط افزودن کالا، ثبت سفارش، و دیدن کاهش موجودی در /api/products/{id}/stock
 ```
 
+مدیریت محصولات (مرحله ۱۰) نیاز به توکن مدیر دارد — خواندن عمومی است، نوشتن نه:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:5080/api/auth/dev-token \
+  -H 'Content-Type: application/json' -H 'X-Dev-Key: aftabshop-dev-key' \
+  -d '{"username":"mojtaba","role":"Admin"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])')
+
+curl -X POST http://localhost:5080/api/products -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"sku":"ABK-2048","title":"کتاب تازه","priceAmount":390000,"currencyCode":"IRR","initialStock":10}'
+```
+
 ---
 
 ## ۸. نکته‌ی آموزشی: باگ‌های واقعی این دوره
@@ -175,6 +189,8 @@ curl -X POST http://localhost:5080/api/orders -H 'Content-Type: application/json
 | ۰۶ | «هیچ هندلری ثبت نشده» | هندلر باید با «واسط پایه» در DI ثبت شود، نه با نوع کلاس |
 | ۰۷ | `Cannot resolve scoped service from root provider` | سرویس دارای وابستگی Scoped، خودش باید Scoped باشد |
 | ۰۷ | شناسه‌ی رویداد پس از JSON عوض می‌شد | کلید idempotency باید در `[JsonConstructor]` بازسازی شود |
+| ۱۰ | `InvalidOperationException` در `Restock` ⇒ **۵۰۰** | خطای دامنه باید استثنای دامنه باشد تا ۴۰۰/۴۰۹ شود |
+| ۱۰ | تست موجودی به ترتیب اجرا وابسته بود | هر تست باید وضعیت خودش را بسازد (restock در ابتدا) |
 
 ---
 
