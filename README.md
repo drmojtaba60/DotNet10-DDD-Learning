@@ -54,6 +54,8 @@ dotnet run --project src/AftabShop.Api   # از مرحله ۰۵ به بعد
 > 🔎 **از کجا شروع کنم؟** هر مرحله سه نمای دارد: کد در `stages/NN-<name>/`، مستند متنی در `docs/NN-<name>.md`
 > (روی GitHub همین باز می‌شود)، و مرجع HTML آفلاین در `docs/html/NN-<name>.html` (فایل مستقل؛ برای دیدن، دانلود و در مرورگر باز کنید).
 > نام هر مرحله در جدول بالا، لینک مستقیم به مستند همان مرحله است.
+> 🗺 **نقشه‌ی کد (چه چیزی کجاست؟):** [`src/README.md`](src/README.md) — مثلاً موجودیت کالا در 
+> [`src/AftabShop.Catalog/Domain/Product.cs`](src/AftabShop.Catalog/Domain/Product.cs) است، نه در دامنه‌ی سفارش.
 
 هر مرحله در `stages/NN-<name>/` قرار دارد و دو مستند دارد:
 `docs/NN-<name>.md` (متنی) و `docs/html/NN-<name>.html` (مرجع HTML مستقل و آفلاین).
