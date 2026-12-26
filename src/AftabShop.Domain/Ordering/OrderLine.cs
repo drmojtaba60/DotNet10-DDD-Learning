@@ -10,6 +10,9 @@ namespace AftabShop.Domain.Ordering;
 /// </summary>
 public sealed class OrderLine : Entity<OrderLineId>
 {
+    /// <summary>سازنده‌ی خالی برای EF Core؛ موجودیت را ORM از روی ستون‌ها پر می‌کند.</summary>
+    private OrderLine() : base(default) { }
+
     private OrderLine(OrderLineId id, ProductRef product, Money unitPrice, Quantity quantity) : base(id)
     {
         Product = product;
@@ -18,10 +21,10 @@ public sealed class OrderLine : Entity<OrderLineId>
     }
 
     /// <summary>عکس فوری کالا در لحظه‌ی افزودن به سفارش (نه ارجاع زنده به Aggregate کالا).</summary>
-    public ProductRef Product { get; private set; }
+    public ProductRef Product { get; private set; } = null!;
 
     /// <summary>قیمت واحد در لحظه‌ی سفارش؛ قیمت‌های بعدی کالا این قلم را تغییر نمی‌دهد.</summary>
-    public Money UnitPrice { get; private set; }
+    public Money UnitPrice { get; private set; } = null!;
 
     public Quantity Quantity { get; private set; }
 

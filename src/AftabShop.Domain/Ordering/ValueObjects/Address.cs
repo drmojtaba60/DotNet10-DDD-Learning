@@ -14,6 +14,9 @@ public sealed class Address : ValueObject
     private static readonly Regex PostalCodePattern = new(@"^\d{10}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly Regex MobilePattern = new(@"^09\d{9}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
+    /// <summary>سازنده‌ی خصوصی برای EF Core (نوع تحت مالکیت).</summary>
+    private Address() { }
+
     private Address(string province, string city, string street, string postalCode, string receiverName, string phoneNumber)
     {
         Province = province;
@@ -24,17 +27,17 @@ public sealed class Address : ValueObject
         PhoneNumber = phoneNumber;
     }
 
-    public string Province { get; }
+    public string Province { get; private set; } = string.Empty;
 
-    public string City { get; }
+    public string City { get; private set; } = string.Empty;
 
-    public string Street { get; }
+    public string Street { get; private set; } = string.Empty;
 
-    public string PostalCode { get; }
+    public string PostalCode { get; private set; } = string.Empty;
 
-    public string ReceiverName { get; }
+    public string ReceiverName { get; private set; } = string.Empty;
 
-    public string PhoneNumber { get; }
+    public string PhoneNumber { get; private set; } = string.Empty;
 
     public static Address Create(
         string province,

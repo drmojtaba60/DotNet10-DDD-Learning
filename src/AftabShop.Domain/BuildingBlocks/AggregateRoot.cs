@@ -13,7 +13,7 @@ public interface IAggregateRoot;
 /// رویدادها «تا زمان Commit تراکنش» در حافظه نگه داشته می‌شوند و سپس
 /// توسط لایه‌ی زیرساخت (Unit of Work) منتشر می‌شوند.
 /// </summary>
-public abstract class AggregateRoot<TId> : Entity<TId>, IAggregateRoot where TId : notnull
+public abstract class AggregateRoot<TId> : Entity<TId>, IAggregateRoot, IHasDomainEvents where TId : notnull
 {
     private readonly List<IDomainEvent> _domainEvents = [];
 

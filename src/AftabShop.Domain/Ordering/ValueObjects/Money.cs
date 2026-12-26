@@ -6,20 +6,28 @@ namespace AftabShop.Domain.Ordering.ValueObjects;
 /// <summary>
 /// «مبلغ» یک شیء ارزشی است: ۱۲۵٬۰۰۰ ریال با ۱۲۵٬۰۰۰ ریال برابر است و هویتی جدا ندارد.
 /// چرا decimal و نه double؟ چون double خطای باینری دارد و در پول فاجعه می‌سازد.
-/// چرا record struct؟ چون کوچک است، تغییرناپذیر و برابری مقداری می‌خواهیم.
-/// توجه: در این نوع، «جمع دو مبلغ با واحدهای پول متفاوت» یک خطای دامنه است، نه یک باگ محاسباتی.
+///
+/// چرا کلاس و نه record struct؟ (تصمیم مرحله ۰۴)
+/// در مرحله‌های ۰۱ تا ۰۳ این نوع یک <c>readonly record struct</c> بود و برای دامنه‌ی خالص هم مناسب بود.
+/// اما برای نگاشت با EF Core، انواع چندفیلدی باید یا «نوع تحت مالکیت» (Owned Type) باشند
+/// یا از طریق سازنده بازسازی شوند. کلاس با سازنده‌ی خصوصی + ست‌تر خصوصی، هر دو راه را ممکن می‌کند
+/// و در عین حال ناورداها را حفظ می‌کند (بیرون از دامنه و ORM هیچ‌کس نمی‌تواند مقدار را تغییر دهد).
+/// این نمونه‌ای از «تکامل مدل با بازخورد زیرساخت» است — یک تصمیم آگاهانه، نه عقب‌نشینی.
 /// </summary>
-public readonly record struct Money : IComparable<Money>
+public sealed class Money : ValueObject, IComparable<Money>
 {
+    /// <summary>سازنده‌ی خصوصی برای EF Core؛ در دامنه هرگز مستقیم استفاده نمی‌شود.</summary>
+    private Money() { }
+
     private Money(decimal amount, Currency currency)
     {
         Amount = amount;
         Currency = currency;
     }
 
-    public decimal Amount { get; }
+    public decimal Amount { get; private set; }
 
-    public Currency Currency { get; }
+    public Currency Currency { get; private set; } = null!;
 
     /// <summary>سازنده‌ی کنترل‌شده: منفی‌بودن و دقت اعشار بیش از حد را رد می‌کند.</summary>
     public static Money Create(decimal amount, Currency currency)
@@ -62,7 +70,7 @@ public readonly record struct Money : IComparable<Money>
 
     public static bool operator <=(Money left, Money right) => Compare(left, right) <= 0;
 
-    public int CompareTo(Money other) => Compare(this, other);
+    public int CompareTo(Money? other) => other is null ? 1 : Compare(this, other);
 
     private static int Compare(Money left, Money right)
     {
@@ -76,6 +84,12 @@ public readonly record struct Money : IComparable<Money>
             throw new BusinessRuleViolationException(
                 "money.currency_mismatch",
                 $"جمع مبالغ با واحدهای پول متفاوت ممکن نیست ({left.Currency} و {right.Currency}).");
+    }
+
+    protected override IEnumerable<object?> GetEqualityComponents()
+    {
+        yield return Amount;
+        yield return Currency;
     }
 
     public override string ToString() => $"{Amount.ToString($"N{Currency.DecimalPlaces}")} {Currency.Symbol}";

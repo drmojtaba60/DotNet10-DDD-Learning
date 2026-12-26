@@ -25,7 +25,7 @@ public sealed class Order : AggregateRoot<OrderId>
     private readonly List<OrderLine> _lines = [];
 
     /// <summary>سازنده‌ی خالی موردنیاز ORM؛ private است تا هیچ‌کس از بیرون نتواند Aggregate بی‌قاعده بسازد.</summary>
-    private Order() : base(default) => Discount = Money.Zero(Currency.IRR);
+    private Order() : base(default) { }
 
     private Order(OrderId id, OrderNumber number, CustomerId customerId, Currency currency, DateTimeOffset createdAt)
         : base(id)
@@ -63,7 +63,7 @@ public sealed class Order : AggregateRoot<OrderId>
     /// چون درصد یک «ورودی محاسبه» است و مبلغ، «نتیجه‌ی نهایی»؛ ذخیره‌ی نتیجه باعث می‌شود
     /// تغییر بعدی سیاست‌های تخفیف، سفارش‌های ثبت‌شده‌ی گذشته را دستکاری نکند.
     /// </summary>
-    public Money Discount { get; private set; }
+    public Money Discount { get; private set; } = null!;
 
     /// <summary>اقلام سفارش فقط خواندنی؛ کسی نمی‌تواند از بیرون به لیست اضافه/حذف کند.</summary>
     public IReadOnlyList<OrderLine> Lines => _lines;
