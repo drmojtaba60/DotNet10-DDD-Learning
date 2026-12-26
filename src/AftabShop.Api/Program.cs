@@ -4,17 +4,28 @@ using AftabShop.Api.Http;
 using AftabShop.Application.Abstractions;
 using AftabShop.Application.Cqrs;
 using AftabShop.Domain.Ordering.Policies;
+using AftabShop.Application.Abstractions;
+using AftabShop.Catalog;
+using AftabShop.Catalog.Persistence;
 using AftabShop.Infrastructure.DependencyInjection;
+using AftabShop.Integration;
 using AftabShop.Infrastructure.Persistence;
-using AftabShop.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("AftabShop") ?? "Data Source=aftabshop.db";
+var orderingConnectionString = builder.Configuration.GetConnectionString("AftabShop") ?? "Data Source=aftabshop.db";
+var catalogConnectionString = builder.Configuration.GetConnectionString("AftabCatalog") ?? "Data Source=aftabshop-catalog.db";
 
 // ۱) زیرساخت: پورت‌ها به پیاده‌سازی‌های EF Core وصل می‌شوند
-builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddInfrastructure(orderingConnectionString);
+
+// ۱-ب) ماژول کاتالوگ (Bounded Context دوم) — پایگاه‌داده و DbContext مستقل
+builder.Services.AddCatalog(catalogConnectionString);
+
+// ۱-ج) لایه‌ی مبدل: پورت «قیمت کالا» در سفارش، به قرارداد عمومی کاتالوگ ترجمه می‌شود.
+//      این تنها جایی است که دو Bounded Context به هم می‌رسند.
+builder.Services.AddScoped<IProductPriceProvider, CatalogProductPriceProvider>();
 
 // ۲) CQRS: ثبت خودکار هندلرها و اعتبارسنج‌ها با اسکن اسمبلی لایه‌ی اپلیکیشن.
 //    چرا اسکن؟ چون با رشد پروژه، فراموش‌کردن یک «AddScoped» روزی به خطای زمان اجرا تبدیل می‌شود.
@@ -54,12 +65,15 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-// ۵) آماده‌سازی پایگاه‌داده: مهاجرت + داده‌ی اولیه‌ی کاتالوگ
+// ۵) آماده‌سازی پایگاه‌داده‌ها: هر ماژول، مهاجرت و داده‌ی اولیه‌ی خودش
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    var dbContext = scope.ServiceProvider.GetRequiredService<AftabShopDbContext>();
-    await dbContext.Database.MigrateAsync();
-    await DatabaseSeeder.SeedAsync(dbContext);
+    var orderingDb = scope.ServiceProvider.GetRequiredService<AftabShopDbContext>();
+    await orderingDb.Database.MigrateAsync();
+
+    var catalogDb = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+    await catalogDb.Database.MigrateAsync();
+    await CatalogSeeder.SeedAsync(catalogDb);
 }
 
 app.MapGet("/health", () => TypedResults.Ok(new { status = "ok", at = DateTimeOffset.UtcNow }))

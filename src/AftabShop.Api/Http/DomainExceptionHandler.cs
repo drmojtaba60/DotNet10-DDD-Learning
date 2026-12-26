@@ -1,5 +1,5 @@
 using AftabShop.Application.Common;
-using AftabShop.Domain.Exceptions;
+using AftabShop.SharedKernel.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace AftabShop.Api.Http;

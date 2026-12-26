@@ -186,7 +186,7 @@ public class OutboxTests
 
     private sealed class FailingDomainEventPublisher : IDomainEventPublisher
     {
-        public Task PublishAsync(IReadOnlyCollection<AftabShop.Domain.BuildingBlocks.IDomainEvent> domainEvents, CancellationToken cancellationToken = default)
+        public Task PublishAsync(IReadOnlyCollection<AftabShop.SharedKernel.BuildingBlocks.IDomainEvent> domainEvents, CancellationToken cancellationToken = default)
             => throw new InvalidOperationException("هندلر رویداد شکست خورد.");
     }
 }

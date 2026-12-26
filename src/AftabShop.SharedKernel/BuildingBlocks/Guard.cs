@@ -1,6 +1,6 @@
-using AftabShop.Domain.Exceptions;
+using AftabShop.SharedKernel.Exceptions;
 
-namespace AftabShop.Domain.BuildingBlocks;
+namespace AftabShop.SharedKernel.BuildingBlocks;
 
 /// <summary>
 /// ابزار «نگهبان» (Guard) برای بیان پیش‌شرط‌ها در یک خط و با پیام فارسی یکدست.

@@ -59,7 +59,7 @@ internal static class OrderTransition
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return Result.Success();
         }
-        catch (Domain.Exceptions.DomainException exception)
+        catch (SharedKernel.Exceptions.DomainException exception)
         {
             return Result.Failure(exception.ToError());
         }

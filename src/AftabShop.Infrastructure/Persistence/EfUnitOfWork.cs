@@ -1,5 +1,5 @@
 using AftabShop.Application.Abstractions;
-using AftabShop.Domain.BuildingBlocks;
+using AftabShop.SharedKernel.BuildingBlocks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 

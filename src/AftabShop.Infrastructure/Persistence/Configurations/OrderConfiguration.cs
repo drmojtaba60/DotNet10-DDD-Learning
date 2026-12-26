@@ -141,20 +141,6 @@ public sealed class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
 }
 
 /// <summary>نگاشت مدل‌های ماندگاری کمکی.</summary>
-public sealed class ProductRecordConfiguration : IEntityTypeConfiguration<Models.ProductRecord>
-{
-    public void Configure(EntityTypeBuilder<Models.ProductRecord> builder)
-    {
-        builder.ToTable("Products");
-        builder.HasKey(product => product.Id);
-        builder.Property(product => product.Sku).HasMaxLength(20).IsRequired();
-        builder.HasIndex(product => product.Sku).IsUnique();
-        builder.Property(product => product.Name).HasMaxLength(300).IsRequired();
-        builder.Property(product => product.PriceAmount).HasColumnType("TEXT");
-        builder.Property(product => product.PriceCurrency).HasMaxLength(3).IsRequired();
-    }
-}
-
 public sealed class OrderNumberSequenceConfiguration : IEntityTypeConfiguration<Models.OrderNumberSequence>
 {
     public void Configure(EntityTypeBuilder<Models.OrderNumberSequence> builder)

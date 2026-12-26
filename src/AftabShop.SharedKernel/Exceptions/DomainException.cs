@@ -1,4 +1,4 @@
-namespace AftabShop.Domain.Exceptions;
+namespace AftabShop.SharedKernel.Exceptions;
 
 /// <summary>
 /// ریشه‌ی خطاهای دامنه.

@@ -1,4 +1,4 @@
-using AftabShop.Domain.Exceptions;
+using AftabShop.SharedKernel.Exceptions;
 using AftabShop.Domain.Ordering;
 using AftabShop.Domain.Ordering.Events;
 using AftabShop.Domain.Ordering.ValueObjects;

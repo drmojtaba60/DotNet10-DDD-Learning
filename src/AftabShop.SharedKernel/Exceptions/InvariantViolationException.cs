@@ -1,4 +1,4 @@
-namespace AftabShop.Domain.Exceptions;
+namespace AftabShop.SharedKernel.Exceptions;
 
 /// <summary>
 /// نقض «ناوردا» (Invariant): حالتی که هرگز نباید رخ دهد.

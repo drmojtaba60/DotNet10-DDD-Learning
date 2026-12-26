@@ -4,7 +4,6 @@ using AftabShop.Domain.Ordering.Services;
 using AftabShop.Domain.Ordering.ValueObjects;
 using AftabShop.Infrastructure.Persistence;
 using AftabShop.Infrastructure.Persistence.Repositories;
-using AftabShop.Infrastructure.Persistence.Seed;
 using AftabShop.Infrastructure.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
@@ -154,25 +153,5 @@ public class PersistenceMappingTests
         Assert.False(await repository.ExistsByNumberAsync(OrderNumber.Create("ORD-20200101-9999")));
     }
 
-    [Fact]
-    public async Task قیمت_کالا_فقط_با_واحد_پول_همسان_برمی_گردد()
-    {
-        using var database = new SqliteTestContext();
 
-        await using (var seedContext = database.NewContext())
-            await DatabaseSeeder.SeedAsync(seedContext);
-
-        await using var readContext = database.NewContext();
-        var provider = new EfProductPriceProvider(readContext);
-
-        var irr = await provider.FindAsync(DatabaseSeeder.BookDomainDrivenDesign, Currency.IRR);
-        Assert.NotNull(irr);
-        Assert.Equal(450_000m, irr.UnitPrice.Amount);
-
-        var usdForIrrBook = await provider.FindAsync(DatabaseSeeder.BookDomainDrivenDesign, Currency.USD);
-        Assert.Null(usdForIrrBook);
-
-        var usd = await provider.FindAsync(DatabaseSeeder.BookPatterns, Currency.USD);
-        Assert.Equal(55m, usd!.UnitPrice.Amount);
-    }
 }

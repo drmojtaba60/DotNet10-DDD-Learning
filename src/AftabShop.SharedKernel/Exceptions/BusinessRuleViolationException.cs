@@ -1,4 +1,4 @@
-namespace AftabShop.Domain.Exceptions;
+namespace AftabShop.SharedKernel.Exceptions;
 
 /// <summary>
 /// نقض «قانون کسب‌وکار» (Business Rule): قاعده‌ای که متخصص دامنه (Domain Expert) بیان کرده؛

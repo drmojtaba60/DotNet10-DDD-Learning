@@ -2,11 +2,15 @@
   <Folder Name="/src/">
     <Project Path="src/AftabShop.Api/AftabShop.Api.csproj" />
     <Project Path="src/AftabShop.Application/AftabShop.Application.csproj" />
+    <Project Path="src/AftabShop.Catalog/AftabShop.Catalog.csproj" />
     <Project Path="src/AftabShop.Domain/AftabShop.Domain.csproj" />
     <Project Path="src/AftabShop.Infrastructure/AftabShop.Infrastructure.csproj" />
+    <Project Path="src/AftabShop.Integration/AftabShop.Integration.csproj" />
+    <Project Path="src/AftabShop.SharedKernel/AftabShop.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AftabShop.Application.Tests/AftabShop.Application.Tests.csproj" />
+    <Project Path="tests/AftabShop.Catalog.Tests/AftabShop.Catalog.Tests.csproj" />
     <Project Path="tests/AftabShop.Domain.Tests/AftabShop.Domain.Tests.csproj" />
     <Project Path="tests/AftabShop.Infrastructure.Tests/AftabShop.Infrastructure.Tests.csproj" />
   </Folder>

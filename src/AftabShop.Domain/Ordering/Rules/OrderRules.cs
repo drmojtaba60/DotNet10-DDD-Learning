@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using AftabShop.Domain.BuildingBlocks;
+using AftabShop.SharedKernel.BuildingBlocks;
 using AftabShop.Domain.Ordering.Policies;
 
 namespace AftabShop.Domain.Ordering.Rules;

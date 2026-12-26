@@ -1,36 +1,33 @@
-using AftabShop.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
+using AftabShop.Catalog.Contracts;
 
 namespace AftabShop.Api.Endpoints;
 
 /// <summary>
-/// پایانه‌ی ساده‌ی کاتالوگ برای اینکه بتوانید شناسه‌ی کالاها را برای تست سفارش ببینید.
-/// توجه: این یک «کوئری فقط-خواندنی» مستقیم روی جدول است و در مرحله ۰۶ به یک Read Model
-/// واقعی (Query Handler تخصصی) تبدیل می‌شود.
+/// پایانه‌ی کاتالوگ. نکته‌ی مهم: از «قرارداد عمومی» ماژول (<see cref="ICatalogApi"/>) استفاده می‌کند،
+/// نه از DbContext کاتالوگ. بنابراین پایانه‌ی سفارش هرگز نمی‌تواند داده‌ی کاتالوگ را دستکاری کند
+/// و مرز ماژول، حتی در لایه‌ی HTTP هم حفظ می‌شود.
 /// </summary>
 public sealed class CatalogEndpoints : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/products", async (AftabShopDbContext dbContext, CancellationToken cancellationToken) =>
+        app.MapGet("/api/products", async (ICatalogApi catalogApi, CancellationToken cancellationToken) =>
             {
-                var products = await dbContext.Products
-                    .AsNoTracking()
-                    .Where(product => product.IsActive)
-                    .Select(product => new
-                    {
-                        productId = product.Id,
-                        sku = product.Sku,
-                        name = product.Name,
-                        price = product.PriceAmount,
-                        currency = product.PriceCurrency,
-                    })
-                    .ToListAsync(cancellationToken);
-
+                var products = await catalogApi.ListAsync(cancellationToken);
                 return TypedResults.Ok(products);
             })
             .WithTags("کاتالوگ")
             .WithName("GetProducts")
-            .WithSummary("فهرست کالاهای فعال (برای تست دستی)");
+            .WithSummary("فهرست کالاها با قیمت و موجودی");
+
+        app.MapGet("/api/products/{productId:guid}/stock", async (
+                Guid productId, ICatalogApi catalogApi, CancellationToken cancellationToken) =>
+            {
+                var stock = await catalogApi.GetAvailableStockAsync(productId, cancellationToken);
+                return TypedResults.Ok(new { productId, availableStock = stock });
+            })
+            .WithTags("کاتالوگ")
+            .WithName("GetProductStock")
+            .WithSummary("موجودی یک کالا");
     }
 }

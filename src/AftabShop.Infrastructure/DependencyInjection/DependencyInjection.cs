@@ -24,7 +24,6 @@ public static class DependencyInjection
         services.AddScoped<IOrderRepository, EfOrderRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IOrderNumberGenerator, EfOrderNumberGenerator>();
-        services.AddScoped<IProductPriceProvider, EfProductPriceProvider>();
         services.AddScoped<AftabShop.Application.Ordering.ReadModels.IOrderReadModel, EfOrderReadModel>();
 
         // انتشار رویداد درون‌پروسه‌ای.

@@ -127,41 +127,6 @@ namespace AftabShop.Infrastructure.Persistence.Migrations
                     b.ToTable("OrderNumberSequences", (string)null);
                 });
 
-            modelBuilder.Entity("AftabShop.Infrastructure.Persistence.Models.ProductRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal>("PriceAmount")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PriceCurrency")
-                        .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Sku")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Sku")
-                        .IsUnique();
-
-                    b.ToTable("Products", (string)null);
-                });
-
             modelBuilder.Entity("AftabShop.Domain.Ordering.Order", b =>
                 {
                     b.OwnsOne("AftabShop.Domain.Ordering.ValueObjects.Money", "Discount", b1 =>

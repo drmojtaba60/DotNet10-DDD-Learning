@@ -1,6 +1,6 @@
 using System.Collections;
 using AftabShop.Application.Abstractions;
-using AftabShop.Domain.BuildingBlocks;
+using AftabShop.SharedKernel.BuildingBlocks;
 using Microsoft.Extensions.Logging;
 
 namespace AftabShop.Infrastructure.Events;

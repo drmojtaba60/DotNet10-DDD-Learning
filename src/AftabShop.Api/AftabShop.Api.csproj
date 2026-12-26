@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AftabShop.Infrastructure\AftabShop.Infrastructure.csproj" />
+    <ProjectReference Include="..\AftabShop.Catalog\AftabShop.Catalog.csproj" />
+    <ProjectReference Include="..\AftabShop.Integration\AftabShop.Integration.csproj" />
   </ItemGroup>
 
 </Project>

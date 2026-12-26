@@ -1,6 +1,6 @@
-using AftabShop.Domain.Exceptions;
+using AftabShop.SharedKernel.Exceptions;
 
-namespace AftabShop.Domain.BuildingBlocks;
+namespace AftabShop.SharedKernel.BuildingBlocks;
 
 /// <summary>
 /// «قانون کسب‌وکار» = مشخصه + نام + پیام فارسی.

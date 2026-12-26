@@ -1,4 +1,4 @@
-namespace AftabShop.Domain.BuildingBlocks;
+namespace AftabShop.SharedKernel.BuildingBlocks;
 
 /// <summary>
 /// نشانگر «ریشه‌ی تجمیع» (Aggregate Root).

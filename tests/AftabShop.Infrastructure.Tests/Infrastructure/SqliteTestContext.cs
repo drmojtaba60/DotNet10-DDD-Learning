@@ -1,5 +1,5 @@
 using AftabShop.Application.Abstractions;
-using AftabShop.Domain.BuildingBlocks;
+using AftabShop.SharedKernel.BuildingBlocks;
 using AftabShop.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;

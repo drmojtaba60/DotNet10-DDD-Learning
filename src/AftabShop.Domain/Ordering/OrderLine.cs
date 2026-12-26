@@ -1,4 +1,4 @@
-using AftabShop.Domain.BuildingBlocks;
+using AftabShop.SharedKernel.BuildingBlocks;
 using AftabShop.Domain.Ordering.ValueObjects;
 
 namespace AftabShop.Domain.Ordering;

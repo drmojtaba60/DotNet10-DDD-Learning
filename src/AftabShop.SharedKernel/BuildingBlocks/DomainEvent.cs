@@ -1,4 +1,4 @@
-namespace AftabShop.Domain.BuildingBlocks;
+namespace AftabShop.SharedKernel.BuildingBlocks;
 
 /// <summary>
 /// پیاده‌سازی پایه‌ی رویداد دامنه به شکل record؛ چون رویداد یک «واقعیت گذشتۀ تغییرناپذیر» است،

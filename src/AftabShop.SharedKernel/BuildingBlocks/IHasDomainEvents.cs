@@ -1,4 +1,4 @@
-namespace AftabShop.Domain.BuildingBlocks;
+namespace AftabShop.SharedKernel.BuildingBlocks;
 
 /// <summary>
 /// قرارداد «دارای رویداد دامنه». جدا از <see cref="AggregateRoot{TId}"/> تعریف شده

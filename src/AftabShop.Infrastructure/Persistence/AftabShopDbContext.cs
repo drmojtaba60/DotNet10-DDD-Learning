@@ -16,8 +16,6 @@ public sealed class AftabShopDbContext(DbContextOptions<AftabShopDbContext> opti
 {
     public DbSet<Order> Orders => Set<Order>();
 
-    public DbSet<ProductRecord> Products => Set<ProductRecord>();
-
     public DbSet<OrderNumberSequence> OrderNumberSequences => Set<OrderNumberSequence>();
 
     /// <summary>جدول Outbox (مرحله ۰۷).</summary>

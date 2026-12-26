@@ -1,4 +1,4 @@
-using AftabShop.Domain.Exceptions;
+using AftabShop.SharedKernel.Exceptions;
 
 namespace AftabShop.Application.Common;
 

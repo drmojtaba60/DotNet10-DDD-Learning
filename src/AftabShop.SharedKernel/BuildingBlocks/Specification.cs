@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 
-namespace AftabShop.Domain.BuildingBlocks;
+namespace AftabShop.SharedKernel.BuildingBlocks;
 
 /// <summary>
 /// الگوی «مشخصه» (Specification).

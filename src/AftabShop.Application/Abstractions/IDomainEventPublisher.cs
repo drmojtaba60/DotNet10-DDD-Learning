@@ -1,4 +1,4 @@
-using AftabShop.Domain.BuildingBlocks;
+using AftabShop.SharedKernel.BuildingBlocks;
 
 namespace AftabShop.Application.Abstractions;
 

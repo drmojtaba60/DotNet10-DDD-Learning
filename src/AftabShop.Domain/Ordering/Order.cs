@@ -1,5 +1,5 @@
-using AftabShop.Domain.BuildingBlocks;
-using AftabShop.Domain.Exceptions;
+using AftabShop.SharedKernel.BuildingBlocks;
+using AftabShop.SharedKernel.Exceptions;
 using AftabShop.Domain.Ordering.Events;
 using AftabShop.Domain.Ordering.Rules;
 using AftabShop.Domain.Ordering.ValueObjects;
