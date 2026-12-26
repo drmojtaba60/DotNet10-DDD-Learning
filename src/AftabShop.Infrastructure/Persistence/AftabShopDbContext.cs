@@ -1,4 +1,5 @@
 using AftabShop.Domain.Ordering;
+using AftabShop.Infrastructure.Outbox;
 using AftabShop.Infrastructure.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,6 +19,9 @@ public sealed class AftabShopDbContext(DbContextOptions<AftabShopDbContext> opti
     public DbSet<ProductRecord> Products => Set<ProductRecord>();
 
     public DbSet<OrderNumberSequence> OrderNumberSequences => Set<OrderNumberSequence>();
+
+    /// <summary>جدول Outbox (مرحله ۰۷).</summary>
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

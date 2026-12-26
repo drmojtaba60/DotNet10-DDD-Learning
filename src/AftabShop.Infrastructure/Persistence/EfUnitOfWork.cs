@@ -6,16 +6,20 @@ using Microsoft.Extensions.Logging;
 namespace AftabShop.Infrastructure.Persistence;
 
 /// <summary>
-/// واحد کار واقعی: تراکنش + انتشار رویدادهای دامنه.
+/// واحد کار — نسخه‌ی مرحله ۰۷: همه‌چیز در «یک تراکنش» و با «اتمیک‌بودن رویداد».
 ///
-/// ترتیب کارها مهم است:
-/// ۱) رویدادها **پیش از** ذخیره از ChangeTracker جمع می‌شوند (بعد از ذخیره، دامنه پاک می‌شود).
-/// ۲) SaveChanges یک تراکنش ضمنی می‌سازد و همه‌ی تغییرات Aggregateها را با هم Commit می‌کند.
-/// ۳) پس از موفقیت، رویدادها منتشر می‌شوند.
+/// چرا این نسخه بهتر از مرحله ۰۴ است؟
+/// در مرحله ۰۴، ترتیب «SaveChanges → انتشار» بود؛ اگر پروسه بین این دو از کار می‌افتاد،
+/// تغییر ذخیره شده بود ولی رویداد گم می‌شد. اکنون:
 ///
-/// نکته‌ی صادقانه: اگر انتشار رویداد شکست بخورد، تغییرات دیتابیس Already Commit شده‌اند.
-/// این یک «اتصال شکسته» است و راه‌حل استاندارد آن الگوی Outbox است که در مرحله ۰۷ می‌سازیم.
-/// تا آن زمان، خطا لاگ می‌شود و رویداد از دست می‌رود — که آگاهانه و مستند پذیرفته شده است.
+/// 1. BeginTransaction
+/// 2. SaveChanges                 ← تغییرات Aggregateها
+/// 3. انتشار رویدادهای دامنه     ← هندلرها پیام Outbox را به همان DbContext اضافه می‌کنند
+/// 4. SaveChanges                 ← ذخیره‌ی پیام‌های Outbox
+/// 5. Commit                      ← همه یا هیچ
+///
+/// نتیجه: «سفارش ثبت شد» و «پیام Outbox ثبت شد» سرنوشت مشترک دارند.
+/// اگر هندلری خطا بدهد، کل تراکنش برمی‌گردد و داده‌ی نیمه‌کاره‌ای نمی‌ماند.
 /// </summary>
 public sealed class EfUnitOfWork(
     AftabShopDbContext dbContext,
@@ -32,24 +36,33 @@ public sealed class EfUnitOfWork(
 
         var domainEvents = aggregates.SelectMany(aggregate => aggregate.DomainEvents).ToList();
 
-        var affectedRows = await dbContext.SaveChangesAsync(cancellationToken);
-
-        foreach (var aggregate in aggregates)
-            aggregate.ClearDomainEvents();
-
         if (domainEvents.Count == 0)
-            return affectedRows;
+            return await dbContext.SaveChangesAsync(cancellationToken);
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
+            var affectedRows = await dbContext.SaveChangesAsync(cancellationToken);
+
             await domainEventPublisher.PublishAsync(domainEvents, cancellationToken);
+
+            // پیام‌های Outbox (و هر تغییر دیگری که هندلرها افزوده‌اند) در همان تراکنش ذخیره می‌شوند.
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
+            foreach (var aggregate in aggregates)
+                aggregate.ClearDomainEvents();
+
+            return affectedRows;
         }
         catch (Exception exception)
         {
-            // TODO(مرحله ۰۷): با Outbox، رویداد در همان تراکنش ذخیره و بعداً با اطمینان منتشر می‌شود.
-            logger.LogError(exception, "انتشار {Count} رویداد دامنه ناموفق بود؛ رویدادها از دست رفتند.", domainEvents.Count);
-        }
+            logger.LogError(exception, "تراکنش واحد کار شکست خورد و برگردانده شد.");
 
-        return affectedRows;
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System.Reflection;
 using AftabShop.Api.Endpoints;
 using AftabShop.Api.Http;
+using AftabShop.Application.Abstractions;
 using AftabShop.Application.Cqrs;
 using AftabShop.Domain.Ordering.Policies;
 using AftabShop.Infrastructure.DependencyInjection;
@@ -80,7 +81,10 @@ static bool IsConcrete(Type type)
 static bool IsApplicationService(Type interfaceType)
     => interfaceType.IsGenericType
        && interfaceType.GetGenericTypeDefinition() is var open
-       && (open == typeof(IRequestHandler<,>) || open == typeof(IRequestValidator<>));
+       && (open == typeof(IRequestHandler<,>)
+           || open == typeof(IRequestValidator<>)
+           || open == typeof(IDomainEventHandler<>)
+           || open == typeof(IIntegrationEventHandler<>));
 
 /// <summary>نشانگر عمومی Program برای تست‌های یکپارچه‌ی WebApplicationFactory (مرحله ۰۹).</summary>
 public partial class Program;

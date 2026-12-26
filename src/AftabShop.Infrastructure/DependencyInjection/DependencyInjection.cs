@@ -2,6 +2,7 @@ using AftabShop.Application.Abstractions;
 using AftabShop.Domain.Ordering;
 using AftabShop.Domain.Ordering.Services;
 using AftabShop.Infrastructure.Events;
+using AftabShop.Infrastructure.Outbox;
 using AftabShop.Infrastructure.Persistence;
 using AftabShop.Infrastructure.Persistence.ReadModels;
 using AftabShop.Infrastructure.Persistence.Repositories;
@@ -26,8 +27,16 @@ public static class DependencyInjection
         services.AddScoped<IProductPriceProvider, EfProductPriceProvider>();
         services.AddScoped<AftabShop.Application.Ordering.ReadModels.IOrderReadModel, EfOrderReadModel>();
 
-        // انتشار رویداد درون‌پروسه‌ای: بی‌حالت است، پس Singleton کافی و ارزان‌تر است.
-        services.AddSingleton<IDomainEventPublisher, InProcessDomainEventPublisher>();
+        // انتشار رویداد درون‌پروسه‌ای.
+        // نکته‌ی مهم (باگ واقعی همین مرحله): این کلاس هندلرها را از DI می‌گیرد و هندلرها Scoped هستند،
+        // پس خودش هم باید Scoped باشد. Singleton بودن آن باعث خطای
+        // «Cannot resolve scoped service ... from root provider» می‌شود.
+        services.AddScoped<IDomainEventPublisher, InProcessDomainEventPublisher>();
+
+        // Outbox (مرحله ۰۷): ثبت اتمیک رویداد + انتشار قابل‌اعتماد با پردازشگر پس‌زمینه
+        services.AddScoped<IOutbox, EfOutbox>();
+        services.AddScoped<IIntegrationEventBus, InProcessIntegrationEventBus>();
+        services.AddHostedService<OutboxProcessor>();
 
         // .NET 8+ : TimeProvider جای DateTime.Now را می‌گیرد و تست‌پذیری می‌دهد.
         services.TryAddTimeProvider();

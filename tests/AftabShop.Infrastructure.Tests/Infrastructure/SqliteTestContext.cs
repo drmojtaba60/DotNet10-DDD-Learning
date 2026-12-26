@@ -25,6 +25,9 @@ internal sealed class SqliteTestContext : IDisposable
         context.Database.EnsureCreated();
     }
 
+    /// <summary>اتصال باز به دیتابیس درون‌حافظه‌ای؛ برای ساخت ServiceProvider تست لازم است.</summary>
+    public SqliteConnection Connection => _connection;
+
     public AftabShopDbContext NewContext()
         => new(new DbContextOptionsBuilder<AftabShopDbContext>()
             .UseSqlite(_connection)
