@@ -1,11 +1,23 @@
+# --- ساخت و اجرا ---
 bin/
 obj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
 *.user
 *.suo
-.vs/
-.idea/
+
+# --- پایگاه‌داده و فایل‌های موقت اجرا ---
 *.db
 *.db-shm
 *.db-wal
-app-*.log
-nupkg/
+*.sqlite
+*.sqlite3
+
+# --- تست و ابزار ---
+TestResults/
+coverage/
+*.trx
+.vs/
+.vscode/
+.idea/

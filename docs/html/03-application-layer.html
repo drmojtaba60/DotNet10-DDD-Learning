@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مرحله ۰۳ — لایه‌ی اپلیکیشن | دوره‌ی DDD کدمحور در .NET 10</title>
+<meta name="description" content="مدل غنی بدون «مورد استفاده» (Use Case) کار نمی‌کند: کسی باید سفارش را بارگذاری کند، رفتار دامنه را صدا بزند و Commit کند. این مرحله آن هماهنگ‌کننده را می‌سازد — با Result به‌جای استثنا، با پورت به‌جای دیتابیس، و یک پوشه برای هر مورد استفاده.">
+<meta name="author" content="دوره‌ی DDD کدمحور — پروژه‌ی آفتاب‌شاپ">
+<style>:root{--accent:#10b981;--accent2:#34d399}
+:root{
+  --bg:#f6f7fb; --bg2:#eef1f8; --card:#ffffff; --ink:#111827; --ink2:#374151; --muted:#6b7280;
+  --line:#e5e7eb; --code-bg:#0f172a; --code-ink:#e2e8f0;
+  --accent:#6366f1; --accent2:#8b5cf6; --accent-soft:#eef2ff;
+  --ok:#059669; --ok-soft:#ecfdf5; --warn:#b45309; --warn-soft:#fffbeb;
+  --bad:#dc2626; --bad-soft:#fef2f2; --info:#0284c7; --info-soft:#f0f9ff;
+  --shadow:0 10px 30px -12px rgba(17,24,39,.18), 0 2px 6px -4px rgba(17,24,39,.12);
+  --radius:18px; --maxw:1240px;
+  --font:"Vazirmatn","IRANSans","IRANYekan","Segoe UI",Tahoma,Arial,sans-serif;
+  --mono:"JetBrains Mono","Cascadia Code","Fira Code",Consolas,"Courier New",monospace;
+}
+[data-theme="dark"]{
+  --bg:#0b1020; --bg2:#0e1428; --card:#121a30; --ink:#e8ecf7; --ink2:#c7cede; --muted:#9aa3b8;
+  --line:#243050; --accent-soft:#182246; --ok-soft:#0c2c22; --warn-soft:#2c2110; --bad-soft:#2c1414; --info-soft:#0b2436;
+  --shadow:0 14px 40px -18px rgba(0,0,0,.7), 0 2px 8px -4px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:
+    radial-gradient(1200px 600px at 90% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, color-mix(in srgb, var(--accent2) 14%, transparent), transparent 55%),
+    linear-gradient(180deg,var(--bg),var(--bg2) 60%,var(--bg));
+  color:var(--ink); font-family:var(--font); line-height:1.95; font-size:16.5px;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px}
+#progress{position:fixed; top:0; right:0; height:4px; background:linear-gradient(90deg,var(--accent),var(--accent2)); width:0; z-index:99}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky; top:0; z-index:50; backdrop-filter:blur(14px);
+  background:color-mix(in srgb, var(--card) 82%, transparent); border-bottom:1px solid var(--line)}
+.topbar-in{max-width:var(--maxw); margin:0 auto; padding:10px 20px; display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:-.2px}
+.brand .dot{width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent)}
+.spacer{flex:1}
+.btn{border:1px solid var(--line); background:var(--card); color:var(--ink2); border-radius:12px;
+  padding:7px 12px; font:inherit; font-size:13.5px; cursor:pointer; display:inline-flex; gap:6px; align-items:center}
+.btn:hover{border-color:var(--accent); color:var(--accent)}
+.pills{display:flex; gap:6px; flex-wrap:wrap}
+.pill{font-size:12.5px; padding:4px 10px; border-radius:999px; border:1px solid var(--line); color:var(--muted); background:var(--card)}
+.pill.on{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border-color:transparent; font-weight:700}
+
+/* ---------- hero ---------- */
+.hero{padding:54px 0 26px}
+.kicker{display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--accent);
+  background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  padding:6px 12px; border-radius:999px; margin-bottom:16px}
+.hero h1{font-size:clamp(30px,4.6vw,52px); line-height:1.25; margin:0 0 10px; letter-spacing:-1px}
+.hero h1 .num{display:inline-block; font-size:.62em; vertical-align:super; padding:2px 12px; border-radius:12px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; margin-inline-start:10px; letter-spacing:0}
+.hero p.lead{font-size:clamp(16px,2vw,20px); color:var(--ink2); margin:0 0 22px; max-width:75ch}
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:22px 0 8px}
+.stat{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px; box-shadow:var(--shadow)}
+.stat b{display:block; font-size:22px; background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text; background-clip:text; color:transparent}
+.stat span{font-size:12.5px; color:var(--muted)}
+
+/* ---------- layout ---------- */
+.layout{display:grid; grid-template-columns:270px minmax(0,1fr); gap:34px; padding:26px 0 70px; align-items:start}
+@media (max-width:1000px){ .layout{grid-template-columns:1fr} .toc{position:static!important; order:-1} }
+.toc{position:sticky; top:74px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+  padding:16px; box-shadow:var(--shadow); max-height:calc(100vh - 100px); overflow:auto}
+.toc h4{margin:0 0 10px; font-size:13px; color:var(--muted); letter-spacing:.5px}
+.toc a{display:block; padding:6px 10px; border-radius:10px; color:var(--ink2); font-size:14px; border-inline-start:3px solid transparent}
+.toc a:hover{background:var(--bg2); text-decoration:none}
+.toc a.active{background:var(--accent-soft); color:var(--accent); border-inline-start-color:var(--accent); font-weight:700}
+.toc a.sub{padding-inline-start:22px; font-size:13px; color:var(--muted)}
+main{min-width:0}
+
+/* ---------- cards & typography ---------- */
+section.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:26px 28px;
+  box-shadow:var(--shadow); margin-bottom:22px; scroll-margin-top:90px}
+h2{font-size:clamp(21px,2.4vw,28px); margin:0 0 6px; letter-spacing:-.4px; display:flex; align-items:center; gap:10px}
+h2 .ic{width:34px;height:34px;border-radius:11px; display:grid; place-items:center; color:#fff;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); font-size:16px; flex:0 0 auto}
+h2 + .sub{color:var(--muted); font-size:14px; margin:0 0 18px}
+h3{font-size:18.5px; margin:26px 0 8px; letter-spacing:-.2px}
+h3:first-of-type{margin-top:6px}
+h4{font-size:15.5px; margin:18px 0 6px; color:var(--ink2)}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 14px; padding-inline-start:22px}
+li{margin:6px 0}
+strong{font-weight:800}
+code.i{background:var(--accent-soft); color:var(--accent); padding:1px 7px; border-radius:7px; font-family:var(--mono);
+  font-size:.88em; direction:ltr; display:inline-block; unicode-bidi:embed}
+hr{border:0; border-top:1px dashed var(--line); margin:22px 0}
+
+/* ---------- keywords ---------- */
+.kw-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px}
+.kw{background:linear-gradient(180deg,var(--card),var(--bg2)); border:1px solid var(--line); border-radius:14px; padding:14px 16px}
+.kw .t{display:flex; align-items:center; gap:8px; font-weight:800; margin-bottom:4px}
+.kw .t code{font-family:var(--mono); font-size:12px; background:var(--accent); color:#fff; padding:1px 8px; border-radius:8px; direction:ltr}
+.kw p{margin:0 0 6px; font-size:14.2px; color:var(--ink2)}
+.kw .why{font-size:13px; color:var(--muted); border-top:1px dashed var(--line); padding-top:8px}
+.kw .src{font-size:12px; color:var(--accent); margin-top:6px}
+
+/* ---------- rules ---------- */
+.rule{display:grid; grid-template-columns:86px 1fr; gap:14px; padding:14px 0; border-bottom:1px dashed var(--line)}
+.rule:last-child{border-bottom:0}
+.rule .id{font-family:var(--mono); font-size:12px; font-weight:700; color:#fff; text-align:center; border-radius:10px; padding:5px 6px; height:fit-content;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); direction:ltr}
+.rule .body b{display:block; margin-bottom:2px}
+.rule .body p{margin:0 0 6px; color:var(--ink2); font-size:14.5px}
+.rule .where{font-size:12.5px; color:var(--muted)}
+.rule .where code{font-family:var(--mono); direction:ltr; display:inline-block; font-size:12px; color:var(--ink2)}
+
+/* ---------- callouts ---------- */
+.note, .warn, .bad, .good{border-radius:14px; padding:14px 18px; margin:16px 0; border:1px solid; font-size:14.8px}
+.note{background:var(--info-soft); border-color:color-mix(in srgb,var(--info) 35%, transparent)}
+.warn{background:var(--warn-soft); border-color:color-mix(in srgb,var(--warn) 35%, transparent)}
+.bad{background:var(--bad-soft); border-color:color-mix(in srgb,var(--bad) 35%, transparent)}
+.good{background:var(--ok-soft); border-color:color-mix(in srgb,var(--ok) 35%, transparent)}
+.note b, .warn b, .bad b, .good b{display:block; margin-bottom:4px}
+.note b{color:var(--info)} .warn b{color:var(--warn)} .bad b{color:var(--bad)} .good b{color:var(--ok)}
+.note p:last-child, .warn p:last-child, .bad p:last-child, .good p:last-child{margin-bottom:0}
+
+/* ---------- code ---------- */
+.code{background:var(--code-bg); border-radius:14px; overflow:hidden; margin:16px 0; border:1px solid #1e293b}
+.code .bar{display:flex; align-items:center; gap:10px; padding:9px 14px; background:#0b1222; border-bottom:1px solid #1e293b}
+.code .bar .f{font-family:var(--mono); font-size:11.5px; color:#94a3b8; direction:ltr}
+.code .bar .copy{margin-inline-start:auto; background:#1e293b; color:#cbd5e1; border:0; border-radius:8px;
+  font:inherit; font-size:11.5px; padding:4px 10px; cursor:pointer}
+.code .bar .copy:hover{background:#334155}
+.code pre{margin:0; padding:16px; overflow:auto; direction:ltr; text-align:left}
+.code code{font-family:var(--mono); font-size:13.2px; line-height:1.75; color:var(--code-ink); white-space:pre}
+.code .c{color:#64748b}  /* comment */
+.code .k{color:#c084fc}  /* keyword */
+.code .s{color:#86efac}  /* string */
+.code .t{color:#7dd3fc}  /* type */
+.code .n{color:#fdba74}  /* number */
+.code .a{color:#fca5a5}  /* attribute/annotation */
+
+/* ---------- tables ---------- */
+.tw{overflow:auto; border:1px solid var(--line); border-radius:14px; margin:16px 0}
+table{border-collapse:collapse; width:100%; font-size:14.4px; min-width:520px}
+th,td{padding:10px 14px; text-align:right; border-bottom:1px solid var(--line); vertical-align:top}
+th{background:var(--bg2); font-weight:800; font-size:13.5px; color:var(--ink2)}
+tbody tr:nth-child(even){background:color-mix(in srgb, var(--bg2) 55%, transparent)}
+tbody tr:last-child td{border-bottom:0}
+td code{font-family:var(--mono); font-size:12.6px; direction:ltr; display:inline-block; color:var(--accent)}
+
+/* ---------- files tree ---------- */
+.tree{background:var(--bg2); border:1px dashed var(--line); border-radius:14px; padding:16px 18px; direction:ltr; text-align:left;
+  font-family:var(--mono); font-size:12.8px; line-height:1.9; color:var(--ink2); white-space:pre; overflow:auto}
+.tree .dim{color:var(--muted)}
+.tree .hl{color:var(--accent); font-weight:700}
+
+/* ---------- checklist ---------- */
+.check{list-style:none; padding:0; margin:0; display:grid; gap:8px}
+.check li{display:flex; gap:10px; align-items:flex-start; background:var(--bg2); border:1px solid var(--line);
+  border-radius:12px; padding:10px 14px; font-size:14.4px}
+.check li:before{content:"✔"; color:var(--ok); font-weight:900}
+
+/* ---------- refs ---------- */
+.refs{display:grid; gap:12px}
+.ref{display:grid; grid-template-columns:38px 1fr; gap:12px; background:var(--card); border:1px solid var(--line);
+  border-radius:14px; padding:13px 15px}
+.ref .n{width:34px;height:34px;border-radius:10px; display:grid; place-items:center; font-weight:800; font-size:13px;
+  background:var(--accent-soft); color:var(--accent)}
+.ref b{display:block; font-size:14.6px}
+.ref .meta{font-size:12.6px; color:var(--muted); margin:2px 0 4px}
+.ref a{font-size:12.6px; direction:ltr; display:inline-block; word-break:break-all}
+.ref .why{font-size:13.2px; color:var(--ink2); margin-top:4px}
+
+/* ---------- nav ---------- */
+.nav2{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:6px}
+@media (max-width:700px){ .nav2{grid-template-columns:1fr} }
+.nav2 a{display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px;
+  box-shadow:var(--shadow); color:var(--ink)}
+.nav2 a:hover{border-color:var(--accent); text-decoration:none}
+.nav2 .lbl{font-size:12px; color:var(--muted)}
+.nav2 .ttl{font-weight:800; font-size:15.5px}
+.nav2 .next{text-align:left}
+
+footer.foot{border-top:1px solid var(--line); padding:26px 0 60px; color:var(--muted); font-size:13px; text-align:center}
+.totop{position:fixed; inset-inline-start:20px; bottom:20px; z-index:60; width:44px; height:44px; border-radius:50%;
+  border:1px solid var(--line); background:var(--card); color:var(--accent); cursor:pointer; box-shadow:var(--shadow);
+  font-size:18px; display:none}
+.totop.show{display:block}
+.badge{display:inline-block; font-size:12px; padding:2px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-weight:700}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+@media (max-width:820px){ .grid2{grid-template-columns:1fr} }
+.muted{color:var(--muted); font-size:13.5px}
+/* ---------- index: stage cards ---------- */
+.stagegrid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin-top:18px}
+.stagecard{display:block; position:relative; background:linear-gradient(160deg,var(--card),var(--bg2));
+  border:1px solid var(--line); border-radius:16px; padding:18px 18px 16px; box-shadow:var(--shadow);
+  color:var(--ink); overflow:hidden; transition:transform .15s ease, border-color .15s ease}
+.stagecard:before{content:""; position:absolute; inset-block-start:0; inset-inline:0; height:4px;
+  background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.stagecard:hover{transform:translateY(-3px); border-color:var(--accent); text-decoration:none}
+.stagecard .num{font-family:var(--mono); font-size:12.5px; font-weight:800; color:#fff; direction:ltr;
+  display:inline-block; padding:2px 10px; border-radius:8px; background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.stagecard .ttl{font-size:17.5px; font-weight:800; margin:10px 0 2px; letter-spacing:-.3px}
+.stagecard .focus{font-size:12.5px; color:var(--accent); font-weight:700}
+.stagecard p{font-size:13.6px; color:var(--ink2); margin:8px 0 10px}
+.stagecard .meta{font-size:12.2px; color:var(--muted); border-top:1px dashed var(--line); padding-top:8px}
+.chipline{display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 4px}
+.chip{display:inline-flex; align-items:center; gap:6px; font-size:12.6px; color:var(--ink2);
+  background:var(--bg2); border:1px solid var(--line); border-radius:999px; padding:4px 12px}
+.chip b{font-family:var(--mono); font-size:11.5px; color:#fff; direction:ltr;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); border-radius:8px; padding:1px 7px}
+.stagecard .meta{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.stagecard .meta code{font-family:var(--mono); font-size:11.4px; color:var(--accent)}
+.grid3{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin:16px 0}
+.mini{background:var(--bg2); border:1px solid var(--line); border-radius:14px; padding:14px 16px}
+.mini b{display:block; margin-bottom:4px}
+.mini p{margin:0; font-size:13.8px; color:var(--ink2)}
+@media print{
+  .topbar,.toc,.totop,#progress,.code .bar .copy{display:none!important}
+  .layout{grid-template-columns:1fr; padding:0}
+  body{background:#fff}
+  section.card{box-shadow:none; break-inside:avoid; page-break-inside:avoid; border:1px solid #ddd}
+  .code{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html"><span class="dot"></span> DDD کدمحور · .NET 10</a>
+  <div class="pills"><a class="pill" href="01-domain-core.html" title="هسته‌ی دامنه">۰۱</a><a class="pill" href="02-rich-domain-model.html" title="مدل غنی دامنه">۰۲</a><a class="pill on" href="03-application-layer.html" title="لایه‌ی اپلیکیشن">۰۳</a><a class="pill" href="04-persistence-efcore.html" title="ماندگاری با EF Core 10">۰۴</a><a class="pill" href="05-web-api.html" title="وب‌ای‌پی‌آی با Minimal API">۰۵</a><a class="pill" href="06-cqrs-pipeline.html" title="CQRS و خط لوله‌ی رفتارها">۰۶</a><a class="pill" href="07-outbox-integration-events.html" title="Outbox و رویدادهای یکپارچه‌سازی">۰۷</a><a class="pill" href="08-bounded-contexts-acl.html" title="Bounded Context و لایه‌ی مبدل">۰۸</a><a class="pill" href="09-testing-and-delivery.html" title="تست معماری و تحویل">۰۹</a></div>
+  <span class="spacer"></span>
+  <button class="btn" data-act="theme">🌗 تم</button>
+  <button class="btn" data-act="print">🖨 چاپ/PDF</button>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker">مرحله ۰۳ از ۰۹ · موارد استفاده · Result · پورت‌ها</div>
+  <h1>لایه‌ی اپلیکیشن<span class="num">۰۳</span></h1>
+  <p class="lead">مدل غنی بدون «مورد استفاده» (Use Case) کار نمی‌کند: کسی باید سفارش را بارگذاری کند، رفتار دامنه را صدا بزند و Commit کند. این مرحله آن هماهنگ‌کننده را می‌سازد — با Result به‌جای استثنا، با پورت به‌جای دیتابیس، و یک پوشه برای هر مورد استفاده.</p>
+  <div class="stats"><div class="stat"><b>۵۸</b><span>تست خودکار</span></div><div class="stat"><b>۹</b><span>مورد استفاده</span></div><div class="stat"><b>۳</b><span>پورت (قرارداد)</span></div><div class="stat"><b>۰</b><span>اشاره به EF/HTTP</span></div></div>
+</div></header>
+
+<div class="wrap layout">
+  <aside class="toc">
+    <h4>فهرست این سند</h4>
+    <div class="toc-links"></div>
+    <hr>
+    <h4>پیوندها</h4>
+    <a href="index.html">◂ صفحه‌ی اصلی دوره</a>
+    <a href="../../stages/03-application-layer/README.md">◂ کد این مرحله</a>
+    <a href="../03-application-layer.md">◂ نسخه‌ی Markdown</a>
+  </aside>
+  <main>
+    <section class="card" id="general"><h2 id="general"><span class="ic">◈</span>کلیات</h2><p class="sub">چرا این مرحله وجود دارد و از کجا شروع می‌شود</p>
+      <p>تا این‌جا مدل کامل بود ولی «بی‌مصرف»: هیچ‌کس آن را صدا نمی‌زد. لایه‌ی اپلیکیشن یک لایه‌ی نازک است که سه کار می‌کند: (۱) ورودی را به اشیاء ارزشی تبدیل می‌کند، (۲) رفتار دامنه را صدا می‌زند، (۳) تغییر را ذخیره می‌کند. اگر در این لایه یک <code class='i'>if</code> کسب‌وکاری دیدید، جای اشتباهی است.</p><p>دو تصمیم مهم این مرحله: اول، <b>خطاهای قابل انتظار با <code class='i'>Result</code></b> برمی‌گردند نه استثنا؛ «سفارش یافت نشد» یک اتفاق عادی است، نه استثنایی. دوم، <b>دسترسی به دنیای بیرون از طریق پورت</b>؛ لایه‌ی اپلیکیشن نمی‌داند دیتابیس SQLite است یا SQL Server.</p><p>ساختار پوشه‌ها هم تصمیم معماری است: «یک پوشه برای هر مورد استفاده» باعث می‌شود Command، Result، Handler و تست‌ها کنار هم باشند و افزودن قابلیت جدید، یک پوشه‌ی جدید باشد؛ نه وصله‌زدن به فایل‌های غول.</p>
+      <h3>آنچه در این مرحله ساخته می‌شود</h3><ul><li><b><code class='i'>Result</code> / <code class='i'>Result&lt;T&gt;</code> / <code class='i'>Error</code></b> با <code class='i'>ErrorType</code> که بعداً به کد HTTP ترجمه می‌شود.</li><li><b><code class='i'>DomainErrorMapper</code></b>: استثنای دامنه را می‌گیرد و به <code class='i'>Result</code> ناموفق تبدیل می‌کند — تنها نقطه‌ی ترجمه.</li><li><b>پورت‌ها</b>: <code class='i'>IOrderRepository</code> (در دامنه)، <code class='i'>IUnitOfWork</code> و <code class='i'>IProductPriceProvider</code> (در اپلیکیشن).</li><li><b>۹ مورد استفاده</b>: ساخت، افزودن قلم، تغییر مقدار، حذف قلم، ثبت، تأیید، ارسال، تحویل، لغو (+ یک Query).</li><li><b><code class='i'>OrderErrors</code></b>: کدهای خطا در یک جا، چون کد خطا بخشی از قرارداد با کلاینت است.</li><li><b>Fakeها به‌جای Mock</b>: جانشین‌های دست‌نویس و خوانا؛ بدون هیچ فریم‌ورک Mocking.</li><li><b>۵۸ تست</b> که کل مسیر «ساخت → افزودن → ثبت» را بدون دیتابیس می‌آزمایند.</li></ul><div class="note"><b>این سند را چگونه به‌عنوان مرجع استفاده کنیم؟</b><p>هر سند مستقل و آفلاین است: می‌توانید آن را چاپ کنید، به PDF بگیرید یا در ویکی تیم بگذارید.
+        ساختار ثابت همه‌ی سندها یکی است: <b>کلیات → کلیدواژه‌ها → قوانین DDD → توضیحات فنی → نقشه‌ی فایل‌ها → چک‌لیست → مراجع</b>.
+        برای «چرا این تصمیم گرفته شد؟» بخش قوانین، و برای «کجای کد؟» بخش نقشه‌ی فایل‌ها و ارجاع‌های داخل قوانین را ببینید.</p>
+        <p class="muted">مسیر کد این مرحله: <code class="i">stages/03-application-layer</code> — نسخه‌ی متنی: <code class="i">docs/application-layer.md</code></p></div></section><section class="card" id="keywords"><h2 id="keywords"><span class="ic">⌘</span>کلیدواژه‌ها</h2><p class="sub">واژه‌نامه‌ی همین مرحله — با معادل کد و معادل انگلیسی</p>
+      <div class="kw-grid"><div class="kw"><div class="t"><span>مورد استفاده</span><code>Use Case / Handler</code></div>
+    <p>یک عملیات کامل کسب‌وکار: ورودی، هماهنگی، خروجی.</p><div class="why">واحد کار روزمره‌ی برنامه‌نویس است؛ نه «لایه‌ی سرویس» مبهم.</div><div class="src">مرجع: Domain-Driven Design: Tackling Complexity in the Heart of Software</div></div><div class="kw"><div class="t"><span>فرمان</span><code>Command</code></div>
+    <p>ورودی تغییردهنده، با نام امری: <code class='i'>CreateOrder</code>.</p><div class="why">نام امری، قصد را مستند می‌کند و از «داده‌ی نمایشی» جدا می‌شود.</div><div class="src">مرجع: CQRS</div></div><div class="kw"><div class="t"><span>نتیجه</span><code>Result / Result&lt;T&gt;</code></div>
+    <p>نوع بازگشتی موفق/ناموفق با <code class='i'>Error</code> بدون استثنا.</p><div class="why">کنترل جریان با استثنا گران و ناخواناست؛ شکست‌های عادی بخشی از API هستند.</div><div class="src">مرجع: Enterprise Craftsmanship — مقالات Vladimir Khorikov</div></div><div class="kw"><div class="t"><span>نوع خطا</span><code>ErrorType</code></div>
+    <p>پنج دسته: Validation، NotFound، Conflict، Forbidden، Failure.</p><div class="why">ترجمه به ۴۰۰/۴۰۴/۴۰۹/۴۰۳/۵۰۰ در یک نقطه‌ی واحد انجام می‌شود.</div><div class="src">مرجع: کنترل خطا در APIها — ProblemDetails</div></div><div class="kw"><div class="t"><span>ترجمه‌ی خطا</span><code>DomainErrorMapper</code></div>
+    <p>پل استثنای دامنه به <code class='i'>Error</code>.</p><div class="why">اگر در هر Handler تکرار شود، یک جا فراموش می‌شود و یک استثنا تا لبه‌ی HTTP می‌رود.</div><div class="src">مرجع: Enterprise Craftsmanship — مقالات Vladimir Khorikov</div></div><div class="kw"><div class="t"><span>پورت</span><code>Port / Interface</code></div>
+    <p>قرارداد نیاز لایه‌ی اپلیکیشن به دنیای بیرون (دیتابیس، زمان، سرویس دیگر).</p><div class="why">وابستگی به سمت داخل است: زیرساخت به اپلیکیشن وابسته است، نه برعکس.</div><div class="src">مرجع: Domain-Driven Design: Tackling Complexity in the Heart of Software</div></div><div class="kw"><div class="t"><span>مخزن</span><code>IOrderRepository</code></div>
+    <p>مجموعه‌ی رفتاری در سطح Aggregate، بدون <code class='i'>IQueryable</code>.</p><div class="why">برگرداندن <code class='i'>IQueryable</code> مدل دامنه را به مدل دیتابیس گره می‌زند.</div><div class="src">مرجع: Implementing Domain-Driven Design</div></div><div class="kw"><div class="t"><span>واحد کار</span><code>IUnitOfWork</code></div>
+    <p>مرز تراکنش و نقطه‌ی Commit در لایه‌ی اپلیکیشن.</p><div class="why">دامنه تراکنش نمی‌شناسد؛ این‌جا است که Outbox (مرحله ۰۷) معنادار می‌شود.</div><div class="src">مرجع: Entity Framework Core — مستندات رسمی</div></div><div class="kw"><div class="t"><span>جانشین</span><code>Fake</code></div>
+    <p>پیاده‌سازی ساده‌ی دستی یک پورت برای تست.</p><div class="why">خواناتر از Mock است، رفتار را مستند می‌کند و به فریم‌ورک وابسته نیست.</div><div class="src">مرجع: xUnit.net</div></div><div class="kw"><div class="t"><span>ساعت تزریق‌شده</span><code>TimeProvider</code></div>
+    <p>انتزاع زمان در .NET 8+ برای تست قطعی.</p><div class="why">بدون آن، تست‌های وابسته به تاریخ (تخفیف مناسبتی) در روزهای مختلف می‌شکنند.</div><div class="src">مرجع: TimeProvider</div></div><div class="kw"><div class="t"><span>پوشه برای هر مورد استفاده</span><code>Orders/PlaceOrder/</code></div>
+    <p>Command، Result، Handler و تست در یک پوشه.</p><div class="why">پیدا کردن کد و افزودن قابلیت، یک عملیات مکانیکی می‌شود.</div><div class="src">مرجع: Vertical Slice Architecture</div></div><div class="kw"><div class="t"><span>لایه‌ی مبدل</span><code>Anti-Corruption Layer</code></div>
+    <p>ترجمه‌ی مدل BC دیگر به نیاز این BC.</p><div class="why">بدون آن، مدل کاتالوگ بی‌سر‌و‌صدا وارد دامنه‌ی سفارش می‌شود.</div><div class="src">مرجع: BoundedContext</div></div></div>
+      <div class="note"><b>قاعده‌ی طلایی نام‌گذاری</b>
+      <p>کلمه‌ی فارسی و نام کد باید یک مفهوم باشند. اگر در جلسه «قلم سفارش» می‌گویید، در کد باید
+      <code class="i">OrderLine</code> باشد؛ نه <code class="i">OrderItem</code>، نه <code class="i">OrderDetail</code> و نه <code class="i">BasketRow</code>.
+      سه نام برای یک مفهوم = سه مدل ذهنی = باگ.</p></div></section><section class="card" id="rules"><h2 id="rules"><span class="ic">⚖</span>قوانین و قواعد DDD</h2><p class="sub">ابتدا قوانینی که در این مرحله اجرا شده‌اند، سپس فهرست کامل مرجع</p>
+      <p class="sub">هر قانون یک شناسه‌ی پایدار دارد (<code class="i">R-01</code> … <code class="i">R-25</code>) تا در کد، بازبینی و گفتگو به آن ارجاع بدهید. علامت ★ یعنی «در این مرحله اجرا شده».</p>
+      <h3>قوانینی که در این مرحله اجرا شده‌اند</h3>
+      <div class="rule"><div class="id">R-02</div><div class="body">
+    <b>دامنه بی‌طرف از فناوری</b><p>لایه‌ی دامنه به دیتابیس، HTTP، فریم‌ورک و DI وابسته نیست. نشانه‌ی عملی: پروژه‌ی دامنه هیچ <code class='i'>PackageReference</code> ندارد.</p><div class="where">اعمال در کد: <code class='i'>AftabShop.Application</code> فقط به <code class='i'>Domain</code> و <code class='i'>Logging.Abstractions</code> وابسته است</div></div></div><div class="rule"><div class="id">R-11</div><div class="body">
+    <b>Repository فقط برای Aggregate Root</b><p>قرارداد Repository در دامنه، پیاده‌سازی در زیرساخت. برای اقلام درون Aggregate، Repository جدا نساز.</p><div class="where">اعمال در کد: <code class='i'>IOrderRepository</code> فقط برای Aggregate Root است؛ برای <code class='i'>OrderLine</code> مخزنی وجود ندارد</div></div></div><div class="rule"><div class="id">R-12</div><div class="body">
+    <b>Repository نباید IQueryable بدهد</b><p>خروجی <code class='i'>IQueryable</code> مدل دامنه را به مدل دیتابیس گره می‌زند؛ متدهای معنادار بده: <code class='i'>FindAsync</code>, <code class='i'>ListByCustomerAsync</code>.</p><div class="where">اعمال در کد: هیچ متدی <code class='i'>IQueryable</code> یا <code class='i'>Expression</code> برنمی‌گرداند؛ فقط متدهای معنادار</div></div></div><div class="rule"><div class="id">R-17</div><div class="body">
+    <b>قواعد کسب‌وکار در دامنه می‌مانند</b><p>لایه‌ی اپلیکیشن هماهنگ می‌کند (تراکنش، پورت)، نه اینکه قاعده بنویسد. اگر در Handler یک <code class='i'>if</code> کسب‌وکاری دیدی، جای اشتباهی است.</p><div class="where">اعمال در کد: Handlerها هیچ قاعده‌ی کسب‌وکاری ندارند؛ فقط تبدیل ورودی، صدا زدن دامنه و Commit</div></div></div><div class="rule"><div class="id">R-22</div><div class="body">
+    <b>خطای قابل انتظار ≠ استثنا</b><p>«یافت نشد» و «سبد خالی است» با <code class='i'>Result</code> برمی‌گردند؛ استثنا برای شرایط غیرمنتظره است.</p><div class="where">اعمال در کد: «یافت نشد» و «قاعده نقض شد» با <code class='i'>Result</code> برمی‌گردند، نه استثنا</div></div></div><div class="rule"><div class="id">R-23</div><div class="body">
+    <b>زمان و تصادف را تزریق کن</b><p><code class='i'>DateTime.Now</code> و <code class='i'>Guid.NewGuid</code> درون دامنه = تست غیرقطعی. زمان را پارامتر کن، شناسه را از بیرون بده (<code class='i'>TimeProvider</code>).</p><div class="where">اعمال در کد: <code class='i'>TimeProvider clock</code> تزریق می‌شود؛ هیچ <code class='i'>DateTime.Now</code> در اپلیکیشن نیست</div></div></div>
+      <h3>فهرست کامل قوانین و قواعد DDD (مرجع)</h3>
+      <p class="muted">این جدول در همه‌ی سندهای دوره تکرار شده است تا هر فایل HTML، به‌تنهایی یک مرجع کامل باشد.</p>
+      <div class="tw"><table><thead><tr><th>کد</th><th>قانون</th><th>بیان قاعده</th></tr></thead><tbody><tr><td><code>R-01</code></td><td>زبان فراگیر</td><td>نام‌های کد باید همان نام‌هایی باشند که متخصص دامنه به کار می‌برد: <code class='i'>Order</code> نه <code class='i'>OrderTable</code>، <code class='i'>Place()</code> نه <code class='i'>SaveOrderRecord()</code>.</td></tr><tr><td><code>R-02</code> ★</td><td>دامنه بی‌طرف از فناوری</td><td>لایه‌ی دامنه به دیتابیس، HTTP، فریم‌ورک و DI وابسته نیست. نشانه‌ی عملی: پروژه‌ی دامنه هیچ <code class='i'>PackageReference</code> ندارد.</td></tr><tr><td><code>R-03</code></td><td>مدل غنی، نه آنمیک</td><td>رفتار کنار داده است: <code class='i'>order.Place()</code>، نه <code class='i'>orderService.Place(order)</code>. اگر همه‌ی منطق در سرویس‌ها باشد، Aggregate فقط یک رکورد است.</td></tr><tr><td><code>R-04</code></td><td>مرز Aggregate = مرز سازگاری</td><td>یک تراکنش، یک Aggregate را تغییر می‌دهد. تغییر دو Aggregate در یک تراکنش یعنی قفل‌های طولانی و ناورداهای شکسته‌شدنی.</td></tr><tr><td><code>R-05</code></td><td>ورود فقط از ریشه</td><td>بیرون از Aggregate فقط با ریشه حرف می‌زنیم؛ هیچ‌کس به <code class='i'>OrderLine</code> مستقیم دست نمی‌زند.</td></tr><tr><td><code>R-06</code></td><td>ارجاع به Aggregate دیگر = شناسه</td><td>به جای ارجاع زنده به <code class='i'>Product</code>، از <code class='i'>ProductId</code> یا «عکس فوری» (<code class='i'>ProductRef</code>) استفاده کنیم.</td></tr><tr><td><code>R-07</code></td><td>Aggregate را کوچک نگه دار</td><td>مرز را روی «ناوردایی که باید همزمان برقرار بماند» بگذار، نه روی «چیزهایی که به هم مربوط‌اند».</td></tr><tr><td><code>R-08</code></td><td>ناورداها همیشه برقرار</td><td>هر شیء دامنه در هر لحظه معتبر است: سازنده‌ی خصوصی + کارخانه + اعتبارسنجی متمرکز؛ هیچ setter عمومی.</td></tr><tr><td><code>R-09</code></td><td>شیء ارزشی: تغییرناپذیر و بی‌هویت</td><td>برابری مقداری، تغییرناپذیری، اعتبارسنجی در ساخت. مبلغ، آدرس، کد کالا نمونه‌های کلاسیک‌اند.</td></tr><tr><td><code>R-10</code></td><td>از Primitive Obsession پرهیز کن</td><td><code class='i'>string sku</code> و <code class='i'>decimal price</code> را با <code class='i'>Sku</code> و <code class='i'>Money</code> جایگزین کن تا قاعده در یک نقطه تضمین شود.</td></tr><tr><td><code>R-11</code> ★</td><td>Repository فقط برای Aggregate Root</td><td>قرارداد Repository در دامنه، پیاده‌سازی در زیرساخت. برای اقلام درون Aggregate، Repository جدا نساز.</td></tr><tr><td><code>R-12</code> ★</td><td>Repository نباید IQueryable بدهد</td><td>خروجی <code class='i'>IQueryable</code> مدل دامنه را به مدل دیتابیس گره می‌زند؛ متدهای معنادار بده: <code class='i'>FindAsync</code>, <code class='i'>ListByCustomerAsync</code>.</td></tr><tr><td><code>R-13</code></td><td>رویداد دامنه = گذشته، تغییرناپذیر</td><td>نام رویداد در زمان گذشته: <code class='i'>OrderPlaced</code>. رویداد با <code class='i'>record</code> و شناسه‌ی یکتا (کلید idempotency).</td></tr><tr><td><code>R-14</code></td><td>رویداد دامنه درون تراکنش، رویداد یکپارچه بیرون</td><td>رویداد دامنه جزئی از مدل است و آزادانه تغییر می‌کند؛ رویداد یکپارچه قرارداد عمومی و پایدار است. این دو را قاطی نکن.</td></tr><tr><td><code>R-15</code></td><td>انتشار مطمئن = Outbox</td><td>«ذخیره‌ی تغییر» و «ثبت رویداد» باید در یک تراکنش باشند؛ انتشار پس از Commit و به‌صورت At-least-once.</td></tr><tr><td><code>R-16</code></td><td>مصرف‌کننده باید idempotent باشد</td><td>با At-least-once، تکرار اجتناب‌ناپذیر است: <code class='i'>EventId</code> را در همان تراکنشِ تغییر ذخیره کن.</td></tr><tr><td><code>R-17</code> ★</td><td>قواعد کسب‌وکار در دامنه می‌مانند</td><td>لایه‌ی اپلیکیشن هماهنگ می‌کند (تراکنش، پورت)، نه اینکه قاعده بنویسد. اگر در Handler یک <code class='i'>if</code> کسب‌وکاری دیدی، جای اشتباهی است.</td></tr><tr><td><code>R-18</code></td><td>هر Bounded Context مدل خودش را دارد</td><td>یک مدل مشترک برای «کالا» در دو Context، به مدل آنمیک مشترک می‌رسد. مدل‌ها مستقل‌اند؛ ترجمه با ACL.</td></tr><tr><td><code>R-19</code></td><td>مرز را با قرارداد عمومی نگه دار</td><td>ماژول دیگران فقط <code class='i'>ICatalogApi</code> را می‌بینند، نه <code class='i'>Product</code> و نه <code class='i'>CatalogDbContext</code>.</td></tr><tr><td><code>R-20</code></td><td>سرویس دامنه: بی‌حالت و بدون I/O</td><td>عملیاتی که مفهومی از دامنه است ولی مال یک موجودیت نیست. اگر به دیتابیس یا شبکه نیاز دارد، سرویس اپلیکیشن است.</td></tr><tr><td><code>R-21</code></td><td>CQRS: مدل خواندن و نوشتن جدا</td><td>خواندن Aggregate را بارگذاری نمی‌کند. دو دیتابیس لازم نیست؛ دو مدل لازم است.</td></tr><tr><td><code>R-22</code> ★</td><td>خطای قابل انتظار ≠ استثنا</td><td>«یافت نشد» و «سبد خالی است» با <code class='i'>Result</code> برمی‌گردند؛ استثنا برای شرایط غیرمنتظره است.</td></tr><tr><td><code>R-23</code> ★</td><td>زمان و تصادف را تزریق کن</td><td><code class='i'>DateTime.Now</code> و <code class='i'>Guid.NewGuid</code> درون دامنه = تست غیرقطعی. زمان را پارامتر کن، شناسه را از بیرون بده (<code class='i'>TimeProvider</code>).</td></tr><tr><td><code>R-24</code></td><td>قواعد را بدون زیرساخت تست کن</td><td>اگر برای تست یک قاعده‌ی کسب‌وکار به دیتابیس نیاز داری، مدل به زیرساخت آلوده شده است.</td></tr><tr><td><code>R-25</code></td><td>معماری را با تست قفل کن</td><td>قانون وابستگی و «بدون setter عمومی» را با تست معماری تضمین کن؛ وگرنه ماه سوم پروژه بی‌صدا خراب می‌شود.</td></tr></tbody></table></div>
+      <div class="warn"><b>قانون‌ها ابزارند، نه مذهب</b>
+      <p>هر قانون یک «هزینه» و یک «سود» دارد. قانونی که سودش در دامنه‌ی شما صفر است، فقط پیچیدگی است.
+      DDD همیشه پاسخ نیست: برای سیستم‌های CRUD ساده، یک لایه‌ی ساده‌ی داده کافی و درست است.</p></div></section><section class="card" id="deep"><h2 id="deep"><span class="ic">⚙</span>توضیحات فنی</h2><p class="sub">تصمیم‌های طراحی، کد و دلیل هر تصمیم</p>
+      <h2 id="result"><span class="ic">📦</span>Result: خطای قابل انتظار را از استثنا جدا کن</h2><p class="sub">چرا «سفارش یافت نشد» استثنا نیست</p><p>در .NET، استثنا برای «اتفاق غیرمنتظره» است. «سفارش یافت نشد» و «سبد خالی است» رفتار عادی سیستم‌اند و بخشی از قرارداد؛ اگر با استثنا مدیریت شوند، هر مسیر خوش‌بینانه پر از try/catch می‌شود.</p><div class="code"><div class="bar"><span class="f">src/AftabShop.Application/Common/Result.cs · Error.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="k">public</span> <span class="k">class</span> <span class="t">Result</span>
+{
+    <span class="k">protected</span> <span class="t">Result</span>(bool isSuccess, <span class="t">Error</span> error)
+    {
+        <span class="k">if</span> (isSuccess &amp;&amp; error != <span class="t">Error</span>.<span class="t">None</span>)
+            <span class="k">throw</span> <span class="k">new</span> <span class="t">InvalidOperationException</span>(<span class="s">&quot;نتیجه‌ی موفق نمی‌تواند خطا داشته باشد.&quot;</span>);
+        <span class="k">if</span> (!isSuccess &amp;&amp; error == <span class="t">Error</span>.<span class="t">None</span>)
+            <span class="k">throw</span> <span class="k">new</span> <span class="t">InvalidOperationException</span>(<span class="s">&quot;نتیجه‌ی ناموفق باید خطا داشته باشد.&quot;</span>);
+
+        <span class="t">IsSuccess</span> = isSuccess;
+        <span class="t">Error</span> = error;
+    }
+
+    <span class="k">public</span> bool <span class="t">IsSuccess</span> { <span class="k">get</span>; }
+    <span class="k">public</span> bool <span class="t">IsFailure</span> =&gt; !<span class="t">IsSuccess</span>;
+    <span class="k">public</span> <span class="t">Error</span> <span class="t">Error</span> { <span class="k">get</span>; }
+
+    <span class="k">public</span> <span class="k">static</span> <span class="t">Result</span> <span class="t">Success</span>() =&gt; <span class="k">new</span>(<span class="k">true</span>, <span class="t">Error</span>.<span class="t">None</span>);
+    <span class="k">public</span> <span class="k">static</span> <span class="t">Result</span> <span class="t">Failure</span>(<span class="t">Error</span> error) =&gt; <span class="k">new</span>(<span class="k">false</span>, error);
+    <span class="k">public</span> <span class="k">static</span> <span class="t">Result</span>&lt;<span class="t">TValue</span>&gt; <span class="t">Success</span>&lt;<span class="t">TValue</span>&gt;(<span class="t">TValue</span> value) =&gt; <span class="k">new</span>(value, <span class="k">true</span>, <span class="t">Error</span>.<span class="t">None</span>);
+}
+
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="t">Error</span>(string <span class="t">Code</span>, string <span class="t">Message</span>, <span class="t">ErrorType</span> <span class="t">Type</span>)
+{
+    <span class="k">public</span> <span class="k">static</span> <span class="k">readonly</span> <span class="t">Error</span> <span class="t">None</span> = <span class="k">new</span>(string.<span class="t">Empty</span>, string.<span class="t">Empty</span>, <span class="t">ErrorType</span>.<span class="t">Failure</span>);
+
+    <span class="k">public</span> <span class="k">static</span> <span class="t">Error</span> <span class="t">Validation</span>(string code, string message) =&gt; <span class="k">new</span>(code, message, <span class="t">ErrorType</span>.<span class="t">Validation</span>); <span class="c">// 400</span>
+    <span class="k">public</span> <span class="k">static</span> <span class="t">Error</span> <span class="t">NotFound</span>(string code, string message)   =&gt; <span class="k">new</span>(code, message, <span class="t">ErrorType</span>.<span class="t">NotFound</span>);   <span class="c">// 404</span>
+    <span class="k">public</span> <span class="k">static</span> <span class="t">Error</span> <span class="t">Conflict</span>(string code, string message)   =&gt; <span class="k">new</span>(code, message, <span class="t">ErrorType</span>.<span class="t">Conflict</span>);   <span class="c">// 409</span>
+}</code></pre></div><div class="tw"><table><thead><tr><th>ErrorType</th><th>معنی</th><th>کد HTTP (مرحله ۰۵)</th><th>منشأ معمول</th></tr></thead><tbody><tr><td><code>Validation</code></td><td>ورودی نامعتبر / نقض ناوردا</td><td>۴۰۰</td><td><code>InvariantViolationException</code> یا اعتبارسنجی Command</td></tr><tr><td><code>NotFound</code></td><td>منبع وجود ندارد</td><td>۴۰۴</td><td>Repository تهی برگرداند</td></tr><tr><td><code>Conflict</code></td><td>تعارض با وضعیت یا سیاست</td><td>۴۰۹</td><td><code>BusinessRuleViolationException</code></td></tr><tr><td><code>Forbidden</code></td><td>مجوز ندارد</td><td>۴۰۳</td><td>سیاست دسترسی (تمرین)</td></tr><tr><td><code>Failure</code></td><td>خطای غیرمنتظره</td><td>۵۰۰</td><td>هر چیز دیگر</td></tr></tbody></table></div><div class="warn"><b>قاعده‌ی سخت</b><p>معنای <code class='i'>Result</code> «بلعیدن خطا» نیست. خطای غیرمنتظره (NullReference، قطع اتصال دیتابیس) باید استثنا بماند و در لبه‌ی سیستم به ۵۰۰ تبدیل شود. اگر همه‌چیز را Result کنید، باگ‌ها پنهان می‌شوند.</p></div><h2 id="mapper"><span class="ic">🔀</span>DomainErrorMapper: یک در، یک خروجی</h2><p class="sub">چرا ترجمه را در هر Handler تکرار نمی‌کنیم</p><p>هر Handler بدنه‌ی خود را داخل <code class='i'>DomainErrorMapper.TryAsync</code> می‌گذارد. نتیجه: خطای دامنه هرگز به‌صورت استثنای خام از لایه بیرون نمی‌زند.</p><div class="code"><div class="bar"><span class="f">src/AftabShop.Application/Common/DomainErrorMapper.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="c">/// &lt;summary&gt;تنها نقطه‌ی ترجمه‌ی «خطای دامنه» به «خطای اپلیکیشن».&lt;/summary&gt;</span>
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="t">DomainErrorMapper</span>
+{
+    <span class="k">public</span> <span class="k">static</span> <span class="t">Error</span> <span class="t">ToError</span>(<span class="k">this</span> <span class="t">DomainException</span> exception) =&gt; exception <span class="k">switch</span>
+    {
+        <span class="t">InvariantViolationException</span>   =&gt; <span class="t">Error</span>.<span class="t">Validation</span>(exception.<span class="t">Code</span>, exception.<span class="t">Message</span>),  <span class="c">// 400</span>
+        <span class="t">BusinessRuleViolationException</span> =&gt; <span class="t">Error</span>.<span class="t">Conflict</span>(exception.<span class="t">Code</span>, exception.<span class="t">Message</span>),   <span class="c">// 409</span>
+        _ =&gt; <span class="t">Error</span>.<span class="t">Failure</span>(exception.<span class="t">Code</span>, exception.<span class="t">Message</span>),                                 <span class="c">// 500</span>
+    };
+
+    <span class="k">public</span> <span class="k">static</span> <span class="k">async</span> <span class="t">Task</span>&lt;<span class="t">Result</span>&lt;<span class="t">TValue</span>&gt;&gt; <span class="t">TryAsync</span>&lt;<span class="t">TValue</span>&gt;(<span class="t">Func</span>&lt;<span class="t">Task</span>&lt;<span class="t">Result</span>&lt;<span class="t">TValue</span>&gt;&gt;&gt; action)
+    {
+        <span class="k">try</span>
+        {
+            <span class="k">return</span> <span class="k">await</span> action().<span class="t">ConfigureAwait</span>(<span class="k">false</span>);
+        }
+        <span class="k">catch</span> (<span class="t">DomainException</span> exception)
+        {
+            <span class="k">return</span> <span class="t">Result</span>.<span class="t">Failure</span>&lt;<span class="t">TValue</span>&gt;(exception.<span class="t">ToError</span>());
+        }
+    }
+}</code></pre></div><div class="good"><b>چرا این الگو در تست‌ها هم کمک می‌کند</b><p>تست‌ها فقط <code class='i'>result.IsSuccess</code> و <code class='i'>result.Error.Code</code> را بررسی می‌کنند؛ نه نوع استثنا. نتیجه: تست‌ها به پیاده‌سازی گره نمی‌خورند و بازآرایی داخلی، تست‌ها را نمی‌شکند.</p></div><h2 id="structure"><span class="ic">🗂</span>یک پوشه برای هر مورد استفاده</h2><p class="sub">ساختار Orders/PlaceOrder/</p><p>سه سبک رایج: پوشه‌بندی بر اساس نوع فنی (Commands/, Queries/, Handlers/)، بر اساس Aggregate، یا بر اساس مورد استفاده. این دوره سبک سوم را انتخاب می‌کند چون هر تغییر کسب‌وکار یک پوشه را لمس می‌کند.</p><div class="code"><div class="bar"><span class="f">ساختار پوشه‌ها</span><button class="copy" data-act="copy">کپی</button></div><pre><code>src/<span class="t">AftabShop</span>.<span class="t">Application</span>/<span class="t">Ordering</span>/<span class="t">Orders</span>/
+├─ <span class="t">CreateOrder</span>/          <span class="t">CreateOrderCommand</span>.cs  + <span class="t">CreateOrderHandler</span>.cs
+├─ <span class="t">AddOrderLine</span>/         …
+├─ <span class="t">ChangeOrderLineQuantity</span>/
+├─ <span class="t">RemoveOrderLine</span>/
+├─ <span class="t">PlaceOrder</span>/
+├─ <span class="t">CancelOrder</span>/
+├─ <span class="t">Lifecycle</span>/            <span class="t">OrderLifecycleCommands</span>.cs (تأیید، ارسال، تحویل)
+├─ <span class="t">Queries</span>/<span class="t">GetOrderQuery</span>.cs
+├─ <span class="t">OrderDto</span>.cs
+└─ <span class="t">OrderErrors</span>.cs        ← کدهای خطای مشترک این <span class="t">BC</span></code></pre></div><div class="code"><div class="bar"><span class="f">src/AftabShop.Application/Ordering/Orders/CreateOrder/*.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="k">namespace</span> <span class="t">AftabShop</span>.<span class="t">Application</span>.<span class="t">Ordering</span>.<span class="t">Orders</span>.<span class="t">CreateOrder</span>;
+
+<span class="c">/// &lt;summary&gt;هر Command فقط داده‌ی لازم را می‌آورد — نه DbContext، نه HttpContext.&lt;/summary&gt;</span>
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="t">CreateOrderCommand</span>(<span class="t">Guid</span> <span class="t">CustomerId</span>, string <span class="t">CurrencyCode</span>);
+
+<span class="c">/// &lt;summary&gt;خروجی: تنها چیزی که فراخواننده لازم دارد.&lt;/summary&gt;</span>
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="t">CreateOrderResult</span>(<span class="t">Guid</span> <span class="t">OrderId</span>, string <span class="t">Number</span>);
+
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">class</span> <span class="t">CreateOrderHandler</span>(
+    <span class="t">IOrderRepository</span> repository,
+    <span class="t">IOrderNumberGenerator</span> numberGenerator,
+    <span class="t">IUnitOfWork</span> unitOfWork,
+    <span class="t">TimeProvider</span> clock)
+{
+    <span class="k">public</span> <span class="t">Task</span>&lt;<span class="t">Result</span>&lt;<span class="t">CreateOrderResult</span>&gt;&gt; <span class="t">HandleAsync</span>(<span class="t">CreateOrderCommand</span> command, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>)
+        =&gt; <span class="t">DomainErrorMapper</span>.<span class="t">TryAsync</span>(<span class="k">async</span> () =&gt;
+        {
+            <span class="k">var</span> now = clock.<span class="t">GetUtcNow</span>();
+            <span class="k">var</span> currency = <span class="t">Currency</span>.<span class="t">FromCode</span>(command.<span class="t">CurrencyCode</span>);
+            <span class="k">var</span> number = <span class="k">await</span> numberGenerator.<span class="t">NextAsync</span>(<span class="t">DateOnly</span>.<span class="t">FromDateTime</span>(now.<span class="t">UtcDateTime</span>), cancellationToken);
+
+            <span class="c">// قاعده‌ی کسب‌وکار این‌جا نیست؛ فقط هماهنگی و ساخت شیء دامنه</span>
+            <span class="k">var</span> order = <span class="t">Order</span>.<span class="t">Create</span>(<span class="t">CustomerId</span>.<span class="t">From</span>(command.<span class="t">CustomerId</span>), currency, number, now);
+
+            <span class="k">await</span> repository.<span class="t">AddAsync</span>(order, cancellationToken);
+            <span class="k">await</span> unitOfWork.<span class="t">SaveChangesAsync</span>(cancellationToken);
+
+            <span class="k">return</span> <span class="t">Result</span>.<span class="t">Success</span>(<span class="k">new</span> <span class="t">CreateOrderResult</span>(order.<span class="t">Id</span>.<span class="t">Value</span>, order.<span class="t">Number</span>.<span class="t">Value</span>));
+        });
+}</code></pre></div><div class="note"><b>چرا تأیید/ارسال/تحویل، سه Command جدا هستند؟</b><p>یک <code class='i'>ChangeOrderStatusCommand(orderId, status)</code> «دامنه را به setter وضعیت تنزل می‌دهد»: هر کسی می‌تواند هر گذار را انجام دهد و قواعد گذار از بین می‌رود. سه Command جدا، هر کدام یک گذار مجاز با قاعده‌ی خودش است.</p></div><h2 id="ports"><span class="ic">🔌</span>پورت‌ها و جهت وابستگی</h2><p class="sub">چرا قرارداد Repository در دامنه است</p><p>اصل وارونگی وابستگی: ماژول‌های سطح بالا و پایین هر دو به انتزاع وابسته‌اند. <code class='i'>IOrderRepository</code> در دامنه است چون دامنه است که می‌گوید «چه چیزی نیاز دارم»، نه دیتابیس که می‌گوید «چه چیزی می‌توانم بدهم».</p><div class="code"><div class="bar"><span class="f">src/AftabShop.Domain/Ordering/IOrderRepository.cs · src/AftabShop.Application/Abstractions/*.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="c">// قرارداد در دامنه — پیاده‌سازی در زیرساخت (وارونگی وابستگی)</span>
+<span class="k">public</span> <span class="k">interface</span> <span class="t">IOrderRepository</span>
+{
+    <span class="t">Task</span>&lt;<span class="t">Order</span>?&gt; <span class="t">FindAsync</span>(<span class="t">OrderId</span> id, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>);
+    <span class="t">Task</span> <span class="t">AddAsync</span>(<span class="t">Order</span> order, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>);
+    <span class="t">Task</span>&lt;bool&gt; <span class="t">ExistsByNumberAsync</span>(<span class="t">OrderNumber</span> number, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>);
+    <span class="t">Task</span>&lt;<span class="t">IReadOnlyList</span>&lt;<span class="t">Order</span>&gt;&gt; <span class="t">ListByCustomerAsync</span>(<span class="t">CustomerId</span> customerId, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>);
+}
+
+<span class="c">// پورت تراکنش در لایه‌ی اپلیکیشن — دامنه تراکنش نمی‌شناسد</span>
+<span class="k">public</span> <span class="k">interface</span> <span class="t">IUnitOfWork</span>
+{
+    <span class="t">Task</span>&lt;int&gt; <span class="t">SaveChangesAsync</span>(<span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>);
+}
+
+<span class="c">// پورت دسترسی به داده‌ی BC دیگر (ACL در مرحله ۰۸ واقعی می‌شود)</span>
+<span class="k">public</span> <span class="k">interface</span> <span class="t">IProductPriceProvider</span>
+{
+    <span class="t">Task</span>&lt;<span class="t">ProductPrice</span>?&gt; <span class="t">FindAsync</span>(<span class="t">Guid</span> productId, <span class="t">Currency</span> currency, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>);
+}</code></pre></div><div class="tw"><table><thead><tr><th>پورت</th><th>پروژه</th><th>جانشین در تست</th><th>پیاده‌سازی واقعی (مرحله ۰۴+)</th></tr></thead><tbody><tr><td><code>IOrderRepository</code></td><td>Domain</td><td><code>FakeOrderRepository</code></td><td><code>EfOrderRepository</code></td></tr><tr><td><code>IUnitOfWork</code></td><td>Application</td><td><code>FakeUnitOfWork</code></td><td><code>EfUnitOfWork</code></td></tr><tr><td><code>IProductPriceProvider</code></td><td>Application</td><td><code>FakeProductPriceProvider</code></td><td><code>CatalogProductPriceProvider</code> (مرحله ۰۸)</td></tr><tr><td><code>IOrderNumberGenerator</code></td><td>Domain</td><td><code>FakeOrderNumberGenerator</code></td><td><code>EfOrderNumberGenerator</code> (مرحله ۰۴)</td></tr></tbody></table></div><h2 id="tests"><span class="ic">🧪</span>Fake بهتر از Mock</h2><p class="sub">تست‌هایی که رفتار را مستند می‌کنند</p><p>Mock برای «بررسی فراخوانی» است؛ Fake برای «جانشین‌سازی رفتار». در لایه‌ی اپلیکیشن تقریباً همیشه Fake کافی و خواناتر است.</p><div class="code"><div class="bar"><span class="f">tests/AftabShop.Application.Tests/Fakes/Fakes.cs · OrderUseCaseTests.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="c">/// &lt;summary&gt;جانشین درون‌حافظه‌ای؛ چون قرارداد ۴ متد است، ۲۰ خط کافی است.&lt;/summary&gt;</span>
+<span class="k">internal</span> <span class="k">sealed</span> <span class="k">class</span> <span class="t">FakeOrderRepository</span> : <span class="t">IOrderRepository</span>
+{
+    <span class="k">private</span> <span class="k">readonly</span> <span class="t">Dictionary</span>&lt;<span class="t">Guid</span>, <span class="t">Order</span>&gt; _orders = [];
+
+    <span class="k">public</span> <span class="t">Task</span>&lt;<span class="t">Order</span>?&gt; <span class="t">FindAsync</span>(<span class="t">OrderId</span> id, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>)
+        =&gt; <span class="t">Task</span>.<span class="t">FromResult</span>(_orders.<span class="t">GetValueOrDefault</span>(id.<span class="t">Value</span>));
+
+    <span class="k">public</span> <span class="t">Task</span> <span class="t">AddAsync</span>(<span class="t">Order</span> order, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>)
+    {
+        _orders[order.<span class="t">Id</span>.<span class="t">Value</span>] = order;
+        <span class="k">return</span> <span class="t">Task</span>.<span class="t">CompletedTask</span>;
+    }
+
+    <span class="c">// ...</span>
+}
+
+[<span class="t">Fact</span>]
+<span class="k">public</span> <span class="k">async</span> <span class="t">Task</span> سفارش_پیش_نویس_پس_از_افزودن_کالا_قابل_ثبت_است()
+{
+    <span class="k">var</span> create = <span class="k">await</span> <span class="t">CreateOrderHandler</span>().<span class="t">HandleAsync</span>(<span class="k">new</span> <span class="t">CreateOrderCommand</span>(<span class="t">CustomerId</span>, <span class="s">&quot;IRR&quot;</span>));
+    <span class="k">var</span> orderId = create.<span class="t">Value</span>.<span class="t">OrderId</span>;
+
+    <span class="k">await</span> <span class="t">AddLineHandler</span>().<span class="t">HandleAsync</span>(<span class="k">new</span> <span class="t">AddOrderLineCommand</span>(orderId, <span class="t">ProductId</span>, <span class="n">2</span>));
+    <span class="k">var</span> placed = <span class="k">await</span> <span class="t">PlaceHandler</span>().<span class="t">HandleAsync</span>(<span class="k">new</span> <span class="t">PlaceOrderCommand</span>(orderId, <span class="s">&quot;تهران&quot;</span>, <span class="s">&quot;تهران&quot;</span>,
+        <span class="s">&quot;خیابان ولیعصر&quot;</span>, <span class="s">&quot;1234567890&quot;</span>, <span class="s">&quot;سارا&quot;</span>, <span class="s">&quot;09120000000&quot;</span>));
+
+    <span class="t">Assert</span>.<span class="t">True</span>(placed.<span class="t">IsSuccess</span>, placed.<span class="t">Error</span>.<span class="t">Message</span>);
+    <span class="t">Assert</span>.<span class="t">Equal</span>(<span class="n">1</span>, _unitOfWork.<span class="t">SaveCount</span> - <span class="n">1</span>);   <span class="c">// Save در هر مرحله، شمارش‌شده و قابل بررسی</span>
+}</code></pre></div><div class="bad"><b>نشانه‌ی هشدار در طراحی پورت</b><p>اگر جانشین‌سازی یک پورت به ۲۰۰ خط کد نیاز دارد، قرارداد شما بیش از حد بزرگ است. قرارداد Repository با ۴ متد، ۲۰ خط Fake می‌خواهد؛ قرارداد با ۲۰ متد یعنی مدل به دیتابیس گره خورده است.</p></div></section><section class="card" id="files"><h2 id="files"><span class="ic">🗂</span>نقشه‌ی فایل‌ها</h2><p class="sub">کجای کد چه چیزی است</p>
+      <div class="tree">stages/03-application-layer/
+├─ src/AftabShop.Application/
+│  ├─ Common/                 ← ← جدید: Result, Error, ErrorType, DomainErrorMapper
+│  ├─ Abstractions/           ← ← جدید: IUnitOfWork, IProductPriceProvider
+│  └─ Ordering/Orders/        ← ← جدید: ۹ مورد استفاده + OrderErrors + OrderDto
+├─ src/AftabShop.Domain/
+│  └─ Ordering/IOrderRepository.cs   ← ← جدید (قرارداد در دامنه)
+└─ tests/AftabShop.Application.Tests/
+   ├─ Fakes/Fakes.cs          ← ← جدید: ۵ جانشین دست‌نویس
+   └─ OrderUseCaseTests.cs</div>
+      <p class="muted">برای دیدن تفاوت با مرحله‌ی بعد:
+      <code class="i">diff -ru stages/03-application-layer/src stages/NEXT/src</code></p></section><section class="card" id="check"><h2 id="check"><span class="ic">✔</span>چک‌لیست و دام‌های مرحله</h2><p class="sub">پیش از رفتن به مرحله‌ی بعد، این‌ها را بررسی کنید</p>
+      <h3>چک‌لیست پذیرش</h3><ul class="check"><li><span><code class='i'>dotnet test</code> → ۵۸ تست سبز (۴۵ دامنه + ۱۳ اپلیکیشن).</span></li><li><span>پروژه‌ی Application هیچ ارجاعی به <code class='i'>Microsoft.EntityFrameworkCore</code> یا <code class='i'>AspNetCore</code> ندارد.</span></li><li><span>هیچ Handler مستقیماً <code class='i'>new Order(...)</code> نمی‌کند؛ فقط از <code class='i'>Order.Create</code> استفاده می‌کند.</span></li><li><span>هر خطای دامنه‌ای که در تست تولید می‌شود، به <code class='i'>Result.IsFailure</code> تبدیل می‌شود (بدون استثنای فرار).</span></li><li><span>نام Commandها امری و نام Queryها پرسشی است.</span></li><li><span>هیچ <code class='i'>SaveChanges</code> یا تراکنش خامی در Handler نیست؛ همه از <code class='i'>IUnitOfWork</code> می‌گذرند.</span></li></ul>
+      <h3>اشتباهات رایجی که این مرحله از آن‌ها پرهیز می‌کند</h3><ul><li><b>منطق کسب‌وکار در Handler</b>: <code class='i'>if (order.Status != Draft)</code> در Handler — دو منبع حقیقت.</li><li><b>استثنا برای کنترل جریان</b>: پرتاب <code class='i'>OrderNotFoundException</code> برای «یافت نشد».</li><li><b>پورت چاق</b>: <code class='i'>IOrderRepository</code> با ۱۵ متد Query مختلف.</li><li><b>بازگشت موجودیت از Handler</b>: باعث می‌شود لایه‌ی وب مدل دامنه را سریالیز کند و مدل، قرارداد عمومی شود.</li><li><b>وابستگی زمانی پنهان</b>: استفاده از <code class='i'>DateTime.UtcNow</code> مستقیم در Handler.</li></ul></section><section class="card" id="refs"><h2 id="refs"><span class="ic">📚</span>منابع و مراجع</h2><p class="sub">هر ادعا در این سند ریشه در یکی از این منابع دارد</p>
+      <div class="refs"><div class="ref"><div class="n">1</div><div>
+          <b>Domain-Driven Design: Tackling Complexity in the Heart of Software</b><div class="meta">Eric Evans — Addison-Wesley, 2003 (کتاب آبی)</div>
+          <a href="https://www.domainlanguage.com/ddd/" target="_blank" rel="noopener">https://www.domainlanguage.com/ddd/</a>
+          <div class="why">منبع اصلی مفاهیم Aggregate، Bounded Context، زبان فراگیر و مدل غنی.</div></div></div><div class="ref"><div class="n">2</div><div>
+          <b>Implementing Domain-Driven Design</b><div class="meta">Vaughn Vernon — Addison-Wesley, 2013 (کتاب قرمز)</div>
+          <a href="https://www.informit.com/store/implementing-domain-driven-design-9780321834577" target="_blank" rel="noopener">https://www.informit.com/store/implementing-domain-driven-design-9780321834577</a>
+          <div class="why">پل نظریه تا کد: اندازه‌ی Aggregate، Repository، Domain Event و Context Mapping.</div></div></div><div class="ref"><div class="n">3</div><div>
+          <b>Enterprise Craftsmanship — مقالات Vladimir Khorikov</b><div class="meta">مجموعه مقالات</div>
+          <a href="https://enterprisecraftsmanship.com/" target="_blank" rel="noopener">https://enterprisecraftsmanship.com/</a>
+          <div class="why">الگوی Result، Specification، و مرز «خطای قابل انتظار/استثنا».</div></div></div><div class="ref"><div class="n">4</div><div>
+          <b>CQRS</b><div class="meta">Martin Fowler — bliki</div>
+          <a href="https://martinfowler.com/bliki/CQRS.html" target="_blank" rel="noopener">https://martinfowler.com/bliki/CQRS.html</a>
+          <div class="why">مرزهای CQRS و هشدار درباره‌ی پیچیدگی زودهنگام.</div></div></div><div class="ref"><div class="n">5</div><div>
+          <b>TimeProvider</b><div class="meta">Microsoft Learn — .NET 8+</div>
+          <a href="https://learn.microsoft.com/dotnet/api/system.timeprovider" target="_blank" rel="noopener">https://learn.microsoft.com/dotnet/api/system.timeprovider</a>
+          <div class="why">جایگزین DateTime.Now برای تست‌پذیری زمان.</div></div></div><div class="ref"><div class="n">6</div><div>
+          <b>Entity Framework Core — مستندات رسمی</b><div class="meta">Microsoft Learn</div>
+          <a href="https://learn.microsoft.com/ef/core/" target="_blank" rel="noopener">https://learn.microsoft.com/ef/core/</a>
+          <div class="why">مرجع نگاشت، مهاجرت و رفتار ChangeTracker.</div></div></div><div class="ref"><div class="n">7</div><div>
+          <b>Vertical Slice Architecture</b><div class="meta">Jimmy Bogard</div>
+          <a href="https://jimmybogard.com/vertical-slice-architecture/" target="_blank" rel="noopener">https://jimmybogard.com/vertical-slice-architecture/</a>
+          <div class="why">جایگزین یا مکمل لایه‌بندی؛ چرا مرز بر اساس Feature هم معنا دارد.</div></div></div><div class="ref"><div class="n">8</div><div>
+          <b>xUnit.net</b><div class="meta">مستندات رسمی</div>
+          <a href="https://xunit.net/" target="_blank" rel="noopener">https://xunit.net/</a>
+          <div class="why">چارچوب تست استفاده‌شده در همه‌ی مراحل.</div></div></div></div>
+      <div class="note"><b>چطور منبع را به کار ببرید؟</b>
+      <p>اگر جایی از این سند با منبع اصلی تفاوت داشت، به منبع اصلی تکیه کنید و تفاوت را در تیم به بحث بگذارید؛
+      DDD در جزئیات (مثل «اندازه‌ی Aggregate») نظر یکسان ندارد و تصمیم باید بر اساس دامنه‌ی خودتان گرفته شود.</p></div></section>
+    <div class="nav2"><a href="02-rich-domain-model.html"><div class="lbl">→ مرحله‌ی قبل</div><div class="ttl">۰۲ — مدل غنی دامنه</div></a><a class="next" href="04-persistence-efcore.html"><div class="lbl">مرحله‌ی بعد ←</div><div class="ttl">۰۴ — ماندگاری با EF Core 10</div></a></div>
+    <footer class="foot">
+      دوره‌ی DDD کدمحور با .NET 10 · پروژه‌ی آفتاب‌شاپ · ۱۴۰۴/۱۰/۰۵ — 2026-12-26<br>
+      این سند مستقل و آفلاین است: بدون CDN، بدون فونت خارجی، بدون شبکه. مرجع کد: <code class="i">stages/03-application-layer</code>
+    </footer>
+  </main>
+</div>
+<button class="totop" title="بازگشت به بالا">↑</button>
+
+<script>
+(function(){
+  // تم روشن/تاریک
+  var root=document.documentElement;
+  try{ var saved=localStorage.getItem('ddd-theme'); if(saved) root.setAttribute('data-theme',saved); }catch(e){}
+  document.addEventListener('click',function(e){
+    var t=e.target.closest('[data-act]'); if(!t) return;
+    var act=t.getAttribute('data-act');
+    if(act==='theme'){
+      var next = root.getAttribute('data-theme')==='dark' ? 'light':'dark';
+      root.setAttribute('data-theme',next);
+      try{ localStorage.setItem('ddd-theme',next); }catch(e){}
+    }
+    if(act==='print'){ window.print(); }
+    if(act==='copy'){
+      var pre=t.closest('.code').querySelector('pre');
+      var txt=pre.innerText;
+      if(navigator.clipboard){ navigator.clipboard.writeText(txt); }
+      t.textContent='کپی شد ✓'; setTimeout(function(){ t.textContent='کپی'; },1400);
+    }
+  });
+  // نوار پیشرفت
+  var bar=document.getElementById('progress');
+  var toTop=document.querySelector('.totop');
+  window.addEventListener('scroll',function(){
+    var h=document.documentElement;
+    var p=(h.scrollTop)/(h.scrollHeight-h.clientHeight)*100;
+    if(bar) bar.style.width=p+'%';
+    if(toTop) toTop.classList.toggle('show', h.scrollTop>600);
+  },{passive:true});
+  if(toTop) toTop.addEventListener('click',function(){ window.scrollTo({top:0,behavior:'smooth'}); });
+  // فهرست مطالب + ردیابی
+  var main=document.querySelector('main');
+  var toc=document.querySelector('.toc-links');
+  if(main && toc){
+    var heads=main.querySelectorAll('section.card > h2, section.card h3');
+    heads.forEach(function(h,i){
+      if(!h.id) h.id='h-'+i;
+      var a=document.createElement('a');
+      a.href='#'+h.id; a.textContent=h.getAttribute('data-toc')||h.textContent.trim();
+      if(h.tagName==='H3') a.className='sub';
+      toc.appendChild(a);
+    });
+    var links=toc.querySelectorAll('a');
+    var obs=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){
+          links.forEach(function(l){ l.classList.remove('active'); });
+          var active=toc.querySelector('a[href="#'+en.target.id+'"]');
+          if(active) active.classList.add('active');
+        }
+      });
+    },{rootMargin:'-90px 0px -75% 0px'});
+    heads.forEach(function(h){ obs.observe(h); });
+  }
+})();
+</script>
+
+</body></html>

@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مرحله ۰۴ — ماندگاری با EF Core 10 | دوره‌ی DDD کدمحور در .NET 10</title>
+<meta name="description" content="اولین باری که مدل دامنه با واقعیت دیتابیس روبرو می‌شود. این‌جا یاد می‌گیریم چطور بدون آلوده‌کردن دامنه، شیء ارزشی را به ستون تبدیل کنیم، اقلام Aggregate را از فیلد پشتیبان بارگذاری کنیم، و شماره‌ی سفارش را بدون شماره‌ی تکراری بسازیم.">
+<meta name="author" content="دوره‌ی DDD کدمحور — پروژه‌ی آفتاب‌شاپ">
+<style>:root{--accent:#f59e0b;--accent2:#f97316}
+:root{
+  --bg:#f6f7fb; --bg2:#eef1f8; --card:#ffffff; --ink:#111827; --ink2:#374151; --muted:#6b7280;
+  --line:#e5e7eb; --code-bg:#0f172a; --code-ink:#e2e8f0;
+  --accent:#6366f1; --accent2:#8b5cf6; --accent-soft:#eef2ff;
+  --ok:#059669; --ok-soft:#ecfdf5; --warn:#b45309; --warn-soft:#fffbeb;
+  --bad:#dc2626; --bad-soft:#fef2f2; --info:#0284c7; --info-soft:#f0f9ff;
+  --shadow:0 10px 30px -12px rgba(17,24,39,.18), 0 2px 6px -4px rgba(17,24,39,.12);
+  --radius:18px; --maxw:1240px;
+  --font:"Vazirmatn","IRANSans","IRANYekan","Segoe UI",Tahoma,Arial,sans-serif;
+  --mono:"JetBrains Mono","Cascadia Code","Fira Code",Consolas,"Courier New",monospace;
+}
+[data-theme="dark"]{
+  --bg:#0b1020; --bg2:#0e1428; --card:#121a30; --ink:#e8ecf7; --ink2:#c7cede; --muted:#9aa3b8;
+  --line:#243050; --accent-soft:#182246; --ok-soft:#0c2c22; --warn-soft:#2c2110; --bad-soft:#2c1414; --info-soft:#0b2436;
+  --shadow:0 14px 40px -18px rgba(0,0,0,.7), 0 2px 8px -4px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:
+    radial-gradient(1200px 600px at 90% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, color-mix(in srgb, var(--accent2) 14%, transparent), transparent 55%),
+    linear-gradient(180deg,var(--bg),var(--bg2) 60%,var(--bg));
+  color:var(--ink); font-family:var(--font); line-height:1.95; font-size:16.5px;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px}
+#progress{position:fixed; top:0; right:0; height:4px; background:linear-gradient(90deg,var(--accent),var(--accent2)); width:0; z-index:99}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky; top:0; z-index:50; backdrop-filter:blur(14px);
+  background:color-mix(in srgb, var(--card) 82%, transparent); border-bottom:1px solid var(--line)}
+.topbar-in{max-width:var(--maxw); margin:0 auto; padding:10px 20px; display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+.brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:-.2px}
+.brand .dot{width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent)}
+.spacer{flex:1}
+.btn{border:1px solid var(--line); background:var(--card); color:var(--ink2); border-radius:12px;
+  padding:7px 12px; font:inherit; font-size:13.5px; cursor:pointer; display:inline-flex; gap:6px; align-items:center}
+.btn:hover{border-color:var(--accent); color:var(--accent)}
+.pills{display:flex; gap:6px; flex-wrap:wrap}
+.pill{font-size:12.5px; padding:4px 10px; border-radius:999px; border:1px solid var(--line); color:var(--muted); background:var(--card)}
+.pill.on{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border-color:transparent; font-weight:700}
+
+/* ---------- hero ---------- */
+.hero{padding:54px 0 26px}
+.kicker{display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--accent);
+  background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  padding:6px 12px; border-radius:999px; margin-bottom:16px}
+.hero h1{font-size:clamp(30px,4.6vw,52px); line-height:1.25; margin:0 0 10px; letter-spacing:-1px}
+.hero h1 .num{display:inline-block; font-size:.62em; vertical-align:super; padding:2px 12px; border-radius:12px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; margin-inline-start:10px; letter-spacing:0}
+.hero p.lead{font-size:clamp(16px,2vw,20px); color:var(--ink2); margin:0 0 22px; max-width:75ch}
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:22px 0 8px}
+.stat{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px; box-shadow:var(--shadow)}
+.stat b{display:block; font-size:22px; background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text; background-clip:text; color:transparent}
+.stat span{font-size:12.5px; color:var(--muted)}
+
+/* ---------- layout ---------- */
+.layout{display:grid; grid-template-columns:270px minmax(0,1fr); gap:34px; padding:26px 0 70px; align-items:start}
+@media (max-width:1000px){ .layout{grid-template-columns:1fr} .toc{position:static!important; order:-1} }
+.toc{position:sticky; top:74px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+  padding:16px; box-shadow:var(--shadow); max-height:calc(100vh - 100px); overflow:auto}
+.toc h4{margin:0 0 10px; font-size:13px; color:var(--muted); letter-spacing:.5px}
+.toc a{display:block; padding:6px 10px; border-radius:10px; color:var(--ink2); font-size:14px; border-inline-start:3px solid transparent}
+.toc a:hover{background:var(--bg2); text-decoration:none}
+.toc a.active{background:var(--accent-soft); color:var(--accent); border-inline-start-color:var(--accent); font-weight:700}
+.toc a.sub{padding-inline-start:22px; font-size:13px; color:var(--muted)}
+main{min-width:0}
+
+/* ---------- cards & typography ---------- */
+section.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:26px 28px;
+  box-shadow:var(--shadow); margin-bottom:22px; scroll-margin-top:90px}
+h2{font-size:clamp(21px,2.4vw,28px); margin:0 0 6px; letter-spacing:-.4px; display:flex; align-items:center; gap:10px}
+h2 .ic{width:34px;height:34px;border-radius:11px; display:grid; place-items:center; color:#fff;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); font-size:16px; flex:0 0 auto}
+h2 + .sub{color:var(--muted); font-size:14px; margin:0 0 18px}
+h3{font-size:18.5px; margin:26px 0 8px; letter-spacing:-.2px}
+h3:first-of-type{margin-top:6px}
+h4{font-size:15.5px; margin:18px 0 6px; color:var(--ink2)}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 14px; padding-inline-start:22px}
+li{margin:6px 0}
+strong{font-weight:800}
+code.i{background:var(--accent-soft); color:var(--accent); padding:1px 7px; border-radius:7px; font-family:var(--mono);
+  font-size:.88em; direction:ltr; display:inline-block; unicode-bidi:embed}
+hr{border:0; border-top:1px dashed var(--line); margin:22px 0}
+
+/* ---------- keywords ---------- */
+.kw-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px}
+.kw{background:linear-gradient(180deg,var(--card),var(--bg2)); border:1px solid var(--line); border-radius:14px; padding:14px 16px}
+.kw .t{display:flex; align-items:center; gap:8px; font-weight:800; margin-bottom:4px}
+.kw .t code{font-family:var(--mono); font-size:12px; background:var(--accent); color:#fff; padding:1px 8px; border-radius:8px; direction:ltr}
+.kw p{margin:0 0 6px; font-size:14.2px; color:var(--ink2)}
+.kw .why{font-size:13px; color:var(--muted); border-top:1px dashed var(--line); padding-top:8px}
+.kw .src{font-size:12px; color:var(--accent); margin-top:6px}
+
+/* ---------- rules ---------- */
+.rule{display:grid; grid-template-columns:86px 1fr; gap:14px; padding:14px 0; border-bottom:1px dashed var(--line)}
+.rule:last-child{border-bottom:0}
+.rule .id{font-family:var(--mono); font-size:12px; font-weight:700; color:#fff; text-align:center; border-radius:10px; padding:5px 6px; height:fit-content;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); direction:ltr}
+.rule .body b{display:block; margin-bottom:2px}
+.rule .body p{margin:0 0 6px; color:var(--ink2); font-size:14.5px}
+.rule .where{font-size:12.5px; color:var(--muted)}
+.rule .where code{font-family:var(--mono); direction:ltr; display:inline-block; font-size:12px; color:var(--ink2)}
+
+/* ---------- callouts ---------- */
+.note, .warn, .bad, .good{border-radius:14px; padding:14px 18px; margin:16px 0; border:1px solid; font-size:14.8px}
+.note{background:var(--info-soft); border-color:color-mix(in srgb,var(--info) 35%, transparent)}
+.warn{background:var(--warn-soft); border-color:color-mix(in srgb,var(--warn) 35%, transparent)}
+.bad{background:var(--bad-soft); border-color:color-mix(in srgb,var(--bad) 35%, transparent)}
+.good{background:var(--ok-soft); border-color:color-mix(in srgb,var(--ok) 35%, transparent)}
+.note b, .warn b, .bad b, .good b{display:block; margin-bottom:4px}
+.note b{color:var(--info)} .warn b{color:var(--warn)} .bad b{color:var(--bad)} .good b{color:var(--ok)}
+.note p:last-child, .warn p:last-child, .bad p:last-child, .good p:last-child{margin-bottom:0}
+
+/* ---------- code ---------- */
+.code{background:var(--code-bg); border-radius:14px; overflow:hidden; margin:16px 0; border:1px solid #1e293b}
+.code .bar{display:flex; align-items:center; gap:10px; padding:9px 14px; background:#0b1222; border-bottom:1px solid #1e293b}
+.code .bar .f{font-family:var(--mono); font-size:11.5px; color:#94a3b8; direction:ltr}
+.code .bar .copy{margin-inline-start:auto; background:#1e293b; color:#cbd5e1; border:0; border-radius:8px;
+  font:inherit; font-size:11.5px; padding:4px 10px; cursor:pointer}
+.code .bar .copy:hover{background:#334155}
+.code pre{margin:0; padding:16px; overflow:auto; direction:ltr; text-align:left}
+.code code{font-family:var(--mono); font-size:13.2px; line-height:1.75; color:var(--code-ink); white-space:pre}
+.code .c{color:#64748b}  /* comment */
+.code .k{color:#c084fc}  /* keyword */
+.code .s{color:#86efac}  /* string */
+.code .t{color:#7dd3fc}  /* type */
+.code .n{color:#fdba74}  /* number */
+.code .a{color:#fca5a5}  /* attribute/annotation */
+
+/* ---------- tables ---------- */
+.tw{overflow:auto; border:1px solid var(--line); border-radius:14px; margin:16px 0}
+table{border-collapse:collapse; width:100%; font-size:14.4px; min-width:520px}
+th,td{padding:10px 14px; text-align:right; border-bottom:1px solid var(--line); vertical-align:top}
+th{background:var(--bg2); font-weight:800; font-size:13.5px; color:var(--ink2)}
+tbody tr:nth-child(even){background:color-mix(in srgb, var(--bg2) 55%, transparent)}
+tbody tr:last-child td{border-bottom:0}
+td code{font-family:var(--mono); font-size:12.6px; direction:ltr; display:inline-block; color:var(--accent)}
+
+/* ---------- files tree ---------- */
+.tree{background:var(--bg2); border:1px dashed var(--line); border-radius:14px; padding:16px 18px; direction:ltr; text-align:left;
+  font-family:var(--mono); font-size:12.8px; line-height:1.9; color:var(--ink2); white-space:pre; overflow:auto}
+.tree .dim{color:var(--muted)}
+.tree .hl{color:var(--accent); font-weight:700}
+
+/* ---------- checklist ---------- */
+.check{list-style:none; padding:0; margin:0; display:grid; gap:8px}
+.check li{display:flex; gap:10px; align-items:flex-start; background:var(--bg2); border:1px solid var(--line);
+  border-radius:12px; padding:10px 14px; font-size:14.4px}
+.check li:before{content:"✔"; color:var(--ok); font-weight:900}
+
+/* ---------- refs ---------- */
+.refs{display:grid; gap:12px}
+.ref{display:grid; grid-template-columns:38px 1fr; gap:12px; background:var(--card); border:1px solid var(--line);
+  border-radius:14px; padding:13px 15px}
+.ref .n{width:34px;height:34px;border-radius:10px; display:grid; place-items:center; font-weight:800; font-size:13px;
+  background:var(--accent-soft); color:var(--accent)}
+.ref b{display:block; font-size:14.6px}
+.ref .meta{font-size:12.6px; color:var(--muted); margin:2px 0 4px}
+.ref a{font-size:12.6px; direction:ltr; display:inline-block; word-break:break-all}
+.ref .why{font-size:13.2px; color:var(--ink2); margin-top:4px}
+
+/* ---------- nav ---------- */
+.nav2{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:6px}
+@media (max-width:700px){ .nav2{grid-template-columns:1fr} }
+.nav2 a{display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px;
+  box-shadow:var(--shadow); color:var(--ink)}
+.nav2 a:hover{border-color:var(--accent); text-decoration:none}
+.nav2 .lbl{font-size:12px; color:var(--muted)}
+.nav2 .ttl{font-weight:800; font-size:15.5px}
+.nav2 .next{text-align:left}
+
+footer.foot{border-top:1px solid var(--line); padding:26px 0 60px; color:var(--muted); font-size:13px; text-align:center}
+.totop{position:fixed; inset-inline-start:20px; bottom:20px; z-index:60; width:44px; height:44px; border-radius:50%;
+  border:1px solid var(--line); background:var(--card); color:var(--accent); cursor:pointer; box-shadow:var(--shadow);
+  font-size:18px; display:none}
+.totop.show{display:block}
+.badge{display:inline-block; font-size:12px; padding:2px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-weight:700}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+@media (max-width:820px){ .grid2{grid-template-columns:1fr} }
+.muted{color:var(--muted); font-size:13.5px}
+/* ---------- index: stage cards ---------- */
+.stagegrid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin-top:18px}
+.stagecard{display:block; position:relative; background:linear-gradient(160deg,var(--card),var(--bg2));
+  border:1px solid var(--line); border-radius:16px; padding:18px 18px 16px; box-shadow:var(--shadow);
+  color:var(--ink); overflow:hidden; transition:transform .15s ease, border-color .15s ease}
+.stagecard:before{content:""; position:absolute; inset-block-start:0; inset-inline:0; height:4px;
+  background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.stagecard:hover{transform:translateY(-3px); border-color:var(--accent); text-decoration:none}
+.stagecard .num{font-family:var(--mono); font-size:12.5px; font-weight:800; color:#fff; direction:ltr;
+  display:inline-block; padding:2px 10px; border-radius:8px; background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.stagecard .ttl{font-size:17.5px; font-weight:800; margin:10px 0 2px; letter-spacing:-.3px}
+.stagecard .focus{font-size:12.5px; color:var(--accent); font-weight:700}
+.stagecard p{font-size:13.6px; color:var(--ink2); margin:8px 0 10px}
+.stagecard .meta{font-size:12.2px; color:var(--muted); border-top:1px dashed var(--line); padding-top:8px}
+.chipline{display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 4px}
+.chip{display:inline-flex; align-items:center; gap:6px; font-size:12.6px; color:var(--ink2);
+  background:var(--bg2); border:1px solid var(--line); border-radius:999px; padding:4px 12px}
+.chip b{font-family:var(--mono); font-size:11.5px; color:#fff; direction:ltr;
+  background:linear-gradient(135deg,var(--accent),var(--accent2)); border-radius:8px; padding:1px 7px}
+.stagecard .meta{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.stagecard .meta code{font-family:var(--mono); font-size:11.4px; color:var(--accent)}
+.grid3{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin:16px 0}
+.mini{background:var(--bg2); border:1px solid var(--line); border-radius:14px; padding:14px 16px}
+.mini b{display:block; margin-bottom:4px}
+.mini p{margin:0; font-size:13.8px; color:var(--ink2)}
+@media print{
+  .topbar,.toc,.totop,#progress,.code .bar .copy{display:none!important}
+  .layout{grid-template-columns:1fr; padding:0}
+  body{background:#fff}
+  section.card{box-shadow:none; break-inside:avoid; page-break-inside:avoid; border:1px solid #ddd}
+  .code{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html"><span class="dot"></span> DDD کدمحور · .NET 10</a>
+  <div class="pills"><a class="pill" href="01-domain-core.html" title="هسته‌ی دامنه">۰۱</a><a class="pill" href="02-rich-domain-model.html" title="مدل غنی دامنه">۰۲</a><a class="pill" href="03-application-layer.html" title="لایه‌ی اپلیکیشن">۰۳</a><a class="pill on" href="04-persistence-efcore.html" title="ماندگاری با EF Core 10">۰۴</a><a class="pill" href="05-web-api.html" title="وب‌ای‌پی‌آی با Minimal API">۰۵</a><a class="pill" href="06-cqrs-pipeline.html" title="CQRS و خط لوله‌ی رفتارها">۰۶</a><a class="pill" href="07-outbox-integration-events.html" title="Outbox و رویدادهای یکپارچه‌سازی">۰۷</a><a class="pill" href="08-bounded-contexts-acl.html" title="Bounded Context و لایه‌ی مبدل">۰۸</a><a class="pill" href="09-testing-and-delivery.html" title="تست معماری و تحویل">۰۹</a></div>
+  <span class="spacer"></span>
+  <button class="btn" data-act="theme">🌗 تم</button>
+  <button class="btn" data-act="print">🖨 چاپ/PDF</button>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker">مرحله ۰۴ از ۰۹ · نگاشت · Owned Type · مهاجرت · SQLite</div>
+  <h1>ماندگاری با EF Core 10<span class="num">۰۴</span></h1>
+  <p class="lead">اولین باری که مدل دامنه با واقعیت دیتابیس روبرو می‌شود. این‌جا یاد می‌گیریم چطور بدون آلوده‌کردن دامنه، شیء ارزشی را به ستون تبدیل کنیم، اقلام Aggregate را از فیلد پشتیبان بارگذاری کنیم، و شماره‌ی سفارش را بدون شماره‌ی تکراری بسازیم.</p>
+  <div class="stats"><div class="stat"><b>۶۵</b><span>تست خودکار</span></div><div class="stat"><b>۳</b><span>مهاجرت</span></div><div class="stat"><b>۲</b><span>Owned Type</span></div><div class="stat"><b>۱</b><span>خطای شکسته‌ی مستند</span></div></div>
+</div></header>
+
+<div class="wrap layout">
+  <aside class="toc">
+    <h4>فهرست این سند</h4>
+    <div class="toc-links"></div>
+    <hr>
+    <h4>پیوندها</h4>
+    <a href="index.html">◂ صفحه‌ی اصلی دوره</a>
+    <a href="../../stages/04-persistence-efcore/README.md">◂ کد این مرحله</a>
+    <a href="../04-persistence-efcore.md">◂ نسخه‌ی Markdown</a>
+  </aside>
+  <main>
+    <section class="card" id="general"><h2 id="general"><span class="ic">◈</span>کلیات</h2><p class="sub">چرا این مرحله وجود دارد و از کجا شروع می‌شود</p>
+      <p>تا این‌جا دامنه «تمیز» بود چون هیچ‌چیز بیرونی نداشت. اما مدل باید ذخیره شود و این‌جا است که فشار واقعی شروع می‌شود: EF Core نه setter عمومی می‌خواهد، نه سازنده‌ی پارامتردار اجباری، نه ناوبری فقط‌خواندنی را می‌فهمد.</p><p>استراتژی این مرحله: <b>هرگز دامنه را برای راحتی ORM تغییر نده، مگر با دلیل آگاهانه و مستند</b>. تنها تغییر واقعی در دامنه این بود که <code class='i'>Money</code>، <code class='i'>ProductRef</code> و <code class='i'>Address</code> از <code class='i'>record struct</code> به <code class='i'>class</code> تبدیل شدند — چون EF Core نمی‌تواند <code class='i'>record struct</code> را به‌شکل Owned Type نگاشت کند. این یک «تکامل مدل با بازخورد زیرساخت» است، نه عقب‌نشینی: تغییرناپذیری و ناورداها دست‌نخورده ماندند.</p><p>همچنین این مرحله صادقانه یک نقص را مستند می‌کند: در <code class='i'>EfUnitOfWork</code>، اگر انتشار رویداد پس از Commit شکست بخورد، رویداد از دست می‌رود. راه‌حل (Outbox) در مرحله ۰۷ می‌آید؛ اما باگی که در کد با <code class='i'>TODO</code> علامت‌گذاری شده، بهتر از باگی است که کسی نمی‌داند وجود دارد.</p>
+      <h3>آنچه در این مرحله ساخته می‌شود</h3><ul><li><b>پروژه‌ی <code class='i'>AftabShop.Infrastructure</code></b> با <code class='i'>AftabShopDbContext</code>، پیکربندی‌های جدا برای هر Aggregate و مهاجرت‌ها.</li><li><b>مبدل‌های مقدار</b> برای شناسه‌های نوع‌دار، <code class='i'>Sku</code>، <code class='i'>OrderNumber</code>، <code class='i'>Currency</code>، enum و <code class='i'>DateTimeOffset</code>.</li><li><b>Owned Type</b> برای <code class='i'>Money</code>، <code class='i'>Address</code> و <code class='i'>ProductRef</code> با نگاشت به همان جدول (بدون جدول اضافه).</li><li><b>فیلد پشتیبان <code class='i'>_lines</code></b> با <code class='i'>PropertyAccessMode.Field</code> تا ناوبری فقط‌خواندنی حفظ شود.</li><li><b>مهاجرت <code class='i'>InitialCreate</code></b> و اجرای خودکار آن در شروع برنامه.</li><li><b><code class='i'>EfOrderRepository</code></b>، <code class='i'>EfUnitOfWork</code> و <code class='i'>EfOrderNumberGenerator</code> با UPSERT اتمیک.</li><li><b>۶۵ تست</b>: ۷ تست نگاشت/ماندگاری روی SQLite واقعی + تست‌های قبلی.</li></ul><div class="note"><b>این سند را چگونه به‌عنوان مرجع استفاده کنیم؟</b><p>هر سند مستقل و آفلاین است: می‌توانید آن را چاپ کنید، به PDF بگیرید یا در ویکی تیم بگذارید.
+        ساختار ثابت همه‌ی سندها یکی است: <b>کلیات → کلیدواژه‌ها → قوانین DDD → توضیحات فنی → نقشه‌ی فایل‌ها → چک‌لیست → مراجع</b>.
+        برای «چرا این تصمیم گرفته شد؟» بخش قوانین، و برای «کجای کد؟» بخش نقشه‌ی فایل‌ها و ارجاع‌های داخل قوانین را ببینید.</p>
+        <p class="muted">مسیر کد این مرحله: <code class="i">stages/04-persistence-efcore</code> — نسخه‌ی متنی: <code class="i">docs/persistence-efcore.md</code></p></div></section><section class="card" id="keywords"><h2 id="keywords"><span class="ic">⌘</span>کلیدواژه‌ها</h2><p class="sub">واژه‌نامه‌ی همین مرحله — با معادل کد و معادل انگلیسی</p>
+      <div class="kw-grid"><div class="kw"><div class="t"><span>مبدل مقدار</span><code>HasConversion</code></div>
+    <p>تبدیل نوع دامنه به نوع ستون و برعکس.</p><div class="why">با این ابزار، شناسه‌های نوع‌دار و اشیاء ارزشی تک‌فیلدی بدون تغییر دامنه نگاشت می‌شوند.</div><div class="src">مرجع: Value Conversions</div></div><div class="kw"><div class="t"><span>نوع تحت مالکیت</span><code>OwnsOne</code></div>
+    <p>نگاشت شیء ارزشی چندفیلدی به ستون‌های همان جدول.</p><div class="why">بدون جدول اضافه و بدون کلید مصنوعی؛ مالکیت در مدل حفظ می‌شود.</div><div class="src">مرجع: Owned Entity Types</div></div><div class="kw"><div class="t"><span>تقسیم جدول</span><code>Table Splitting</code></div>
+    <p>چند نوع منطقی، یک جدول فیزیکی.</p><div class="why">کارایی و سادگی کوئری؛ به‌جای joinهای بی‌پایان.</div><div class="src">مرجع: Owned Entity Types</div></div><div class="kw"><div class="t"><span>فیلد پشتیبان</span><code>_lines / HasField</code></div>
+    <p>EF از فیلد خصوصی پر می‌کند، نه از setter.</p><div class="why">ناوبری فقط‌خواندنی می‌ماند و کپسوله‌سازی Aggregate حفظ می‌شود.</div><div class="src">مرجع: Entity Framework Core — مستندات رسمی</div></div><div class="kw"><div class="t"><span>مهاجرت</span><code>Migration</code></div>
+    <p>تغییر نسخه‌دار اسکیمای دیتابیس که از مدل تولید می‌شود.</p><div class="why">تاریخ تغییرات اسکیما قابل بازبینی و قابل اجرا در محیط‌های مختلف است.</div><div class="src">مرجع: Entity Framework Core — مستندات رسمی</div></div><div class="kw"><div class="t"><span>ردیاب تغییر</span><code>ChangeTracker</code></div>
+    <p>دفترچه‌ی EF از موجودیت‌های بارگذاری/تغییر‌یافته.</p><div class="why">محل جمع‌آوری رویدادهای دامنه پیش از SaveChanges.</div><div class="src">مرجع: Entity Framework Core — مستندات رسمی</div></div><div class="kw"><div class="t"><span>اتمیک بودن</span><code>UPSERT / ON CONFLICT</code></div>
+    <p>یک دستور که «درج یا افزایش» را بدون مسابقه انجام می‌دهد.</p><div class="why">شماره‌ی سفارش تکراری، در هم‌زمانی، فقط با یک دستور اتمیک حل می‌شود.</div><div class="src">مرجع: SQLite — محدودیت انواع داده</div></div><div class="kw"><div class="t"><span>تزریق وابستگی</span><code>DbContext Scoped</code></div>
+    <p>چرخه‌ی عمر DbContext به اندازه‌ی یک درخواست.</p><div class="why">Singleton کردن DbContext یعنی داده‌ی یک کاربر به کاربر دیگر نشت می‌کند.</div><div class="src">مرجع: Dependency injection در .NET</div></div><div class="kw"><div class="t"><span>طراحی زمان ساخت</span><code>IDesignTimeDbContextFactory</code></div>
+    <p>کارخانه‌ای که ابزار <code class='i'>dotnet ef</code> برای تولید مهاجرت استفاده می‌کند.</p><div class="why">بدون آن، مهاجرت‌سازی در پروژه‌های بدون Program قابل اجرا نیاز به کلاس جدا دارد.</div><div class="src">مرجع: Entity Framework Core — مستندات رسمی</div></div></div>
+      <div class="note"><b>قاعده‌ی طلایی نام‌گذاری</b>
+      <p>کلمه‌ی فارسی و نام کد باید یک مفهوم باشند. اگر در جلسه «قلم سفارش» می‌گویید، در کد باید
+      <code class="i">OrderLine</code> باشد؛ نه <code class="i">OrderItem</code>، نه <code class="i">OrderDetail</code> و نه <code class="i">BasketRow</code>.
+      سه نام برای یک مفهوم = سه مدل ذهنی = باگ.</p></div></section><section class="card" id="rules"><h2 id="rules"><span class="ic">⚖</span>قوانین و قواعد DDD</h2><p class="sub">ابتدا قوانینی که در این مرحله اجرا شده‌اند، سپس فهرست کامل مرجع</p>
+      <p class="sub">هر قانون یک شناسه‌ی پایدار دارد (<code class="i">R-01</code> … <code class="i">R-25</code>) تا در کد، بازبینی و گفتگو به آن ارجاع بدهید. علامت ★ یعنی «در این مرحله اجرا شده».</p>
+      <h3>قوانینی که در این مرحله اجرا شده‌اند</h3>
+      <div class="rule"><div class="id">R-02</div><div class="body">
+    <b>دامنه بی‌طرف از فناوری</b><p>لایه‌ی دامنه به دیتابیس، HTTP، فریم‌ورک و DI وابسته نیست. نشانه‌ی عملی: پروژه‌ی دامنه هیچ <code class='i'>PackageReference</code> ندارد.</p><div class="where">اعمال در کد: دامنه هیچ ارجاعی به EF ندارد؛ تنها تغییر، تبدیل سه نوع به <code class='i'>class</code> با دلیل مستند است</div></div></div><div class="rule"><div class="id">R-04</div><div class="body">
+    <b>مرز Aggregate = مرز سازگاری</b><p>یک تراکنش، یک Aggregate را تغییر می‌دهد. تغییر دو Aggregate در یک تراکنش یعنی قفل‌های طولانی و ناورداهای شکسته‌شدنی.</p><div class="where">اعمال در کد: هر SaveChanges یک Aggregate را در یک تراکنش ذخیره می‌کند؛ اقلام در همان تراکنش‌اند</div></div></div><div class="rule"><div class="id">R-08</div><div class="body">
+    <b>ناورداها همیشه برقرار</b><p>هر شیء دامنه در هر لحظه معتبر است: سازنده‌ی خصوصی + کارخانه + اعتبارسنجی متمرکز؛ هیچ setter عمومی.</p><div class="where">اعمال در کد: EF با سازنده‌ی خصوصی خالی و ستترهای خصوصی کار می‌کند؛ هیچ setter عمومی اضافه نشد</div></div></div><div class="rule"><div class="id">R-09</div><div class="body">
+    <b>شیء ارزشی: تغییرناپذیر و بی‌هویت</b><p>برابری مقداری، تغییرناپذیری، اعتبارسنجی در ساخت. مبلغ، آدرس، کد کالا نمونه‌های کلاسیک‌اند.</p><div class="where">اعمال در کد: تغییرناپذیری <code class='i'>Money</code>/<code class='i'>Address</code> حفظ شد؛ فقط شکل (struct → class) تغییر کرد</div></div></div><div class="rule"><div class="id">R-11</div><div class="body">
+    <b>Repository فقط برای Aggregate Root</b><p>قرارداد Repository در دامنه، پیاده‌سازی در زیرساخت. برای اقلام درون Aggregate، Repository جدا نساز.</p><div class="where">اعمال در کد: تنها <code class='i'>EfOrderRepository</code> وجود دارد؛ مخزنی برای <code class='i'>OrderLine</code> ساخته نشد</div></div></div><div class="rule"><div class="id">R-12</div><div class="body">
+    <b>Repository نباید IQueryable بدهد</b><p>خروجی <code class='i'>IQueryable</code> مدل دامنه را به مدل دیتابیس گره می‌زند؛ متدهای معنادار بده: <code class='i'>FindAsync</code>, <code class='i'>ListByCustomerAsync</code>.</p><div class="where">اعمال در کد: <code class='i'>FindAsync</code> و <code class='i'>ListByCustomerAsync</code> دامنه برمی‌گردانند، نه <code class='i'>IQueryable</code></div></div></div><div class="rule"><div class="id">R-15</div><div class="body">
+    <b>انتشار مطمئن = Outbox</b><p>«ذخیره‌ی تغییر» و «ثبت رویداد» باید در یک تراکنش باشند؛ انتشار پس از Commit و به‌صورت At-least-once.</p><div class="where">اعمال در کد: نقص «انتشار پس از Commit» آگاهانه مستند و با <code class='i'>TODO</code> علامت‌گذاری شد (حل در ۰۷)</div></div></div>
+      <h3>فهرست کامل قوانین و قواعد DDD (مرجع)</h3>
+      <p class="muted">این جدول در همه‌ی سندهای دوره تکرار شده است تا هر فایل HTML، به‌تنهایی یک مرجع کامل باشد.</p>
+      <div class="tw"><table><thead><tr><th>کد</th><th>قانون</th><th>بیان قاعده</th></tr></thead><tbody><tr><td><code>R-01</code></td><td>زبان فراگیر</td><td>نام‌های کد باید همان نام‌هایی باشند که متخصص دامنه به کار می‌برد: <code class='i'>Order</code> نه <code class='i'>OrderTable</code>، <code class='i'>Place()</code> نه <code class='i'>SaveOrderRecord()</code>.</td></tr><tr><td><code>R-02</code> ★</td><td>دامنه بی‌طرف از فناوری</td><td>لایه‌ی دامنه به دیتابیس، HTTP، فریم‌ورک و DI وابسته نیست. نشانه‌ی عملی: پروژه‌ی دامنه هیچ <code class='i'>PackageReference</code> ندارد.</td></tr><tr><td><code>R-03</code></td><td>مدل غنی، نه آنمیک</td><td>رفتار کنار داده است: <code class='i'>order.Place()</code>، نه <code class='i'>orderService.Place(order)</code>. اگر همه‌ی منطق در سرویس‌ها باشد، Aggregate فقط یک رکورد است.</td></tr><tr><td><code>R-04</code> ★</td><td>مرز Aggregate = مرز سازگاری</td><td>یک تراکنش، یک Aggregate را تغییر می‌دهد. تغییر دو Aggregate در یک تراکنش یعنی قفل‌های طولانی و ناورداهای شکسته‌شدنی.</td></tr><tr><td><code>R-05</code></td><td>ورود فقط از ریشه</td><td>بیرون از Aggregate فقط با ریشه حرف می‌زنیم؛ هیچ‌کس به <code class='i'>OrderLine</code> مستقیم دست نمی‌زند.</td></tr><tr><td><code>R-06</code></td><td>ارجاع به Aggregate دیگر = شناسه</td><td>به جای ارجاع زنده به <code class='i'>Product</code>، از <code class='i'>ProductId</code> یا «عکس فوری» (<code class='i'>ProductRef</code>) استفاده کنیم.</td></tr><tr><td><code>R-07</code></td><td>Aggregate را کوچک نگه دار</td><td>مرز را روی «ناوردایی که باید همزمان برقرار بماند» بگذار، نه روی «چیزهایی که به هم مربوط‌اند».</td></tr><tr><td><code>R-08</code> ★</td><td>ناورداها همیشه برقرار</td><td>هر شیء دامنه در هر لحظه معتبر است: سازنده‌ی خصوصی + کارخانه + اعتبارسنجی متمرکز؛ هیچ setter عمومی.</td></tr><tr><td><code>R-09</code> ★</td><td>شیء ارزشی: تغییرناپذیر و بی‌هویت</td><td>برابری مقداری، تغییرناپذیری، اعتبارسنجی در ساخت. مبلغ، آدرس، کد کالا نمونه‌های کلاسیک‌اند.</td></tr><tr><td><code>R-10</code></td><td>از Primitive Obsession پرهیز کن</td><td><code class='i'>string sku</code> و <code class='i'>decimal price</code> را با <code class='i'>Sku</code> و <code class='i'>Money</code> جایگزین کن تا قاعده در یک نقطه تضمین شود.</td></tr><tr><td><code>R-11</code> ★</td><td>Repository فقط برای Aggregate Root</td><td>قرارداد Repository در دامنه، پیاده‌سازی در زیرساخت. برای اقلام درون Aggregate، Repository جدا نساز.</td></tr><tr><td><code>R-12</code> ★</td><td>Repository نباید IQueryable بدهد</td><td>خروجی <code class='i'>IQueryable</code> مدل دامنه را به مدل دیتابیس گره می‌زند؛ متدهای معنادار بده: <code class='i'>FindAsync</code>, <code class='i'>ListByCustomerAsync</code>.</td></tr><tr><td><code>R-13</code></td><td>رویداد دامنه = گذشته، تغییرناپذیر</td><td>نام رویداد در زمان گذشته: <code class='i'>OrderPlaced</code>. رویداد با <code class='i'>record</code> و شناسه‌ی یکتا (کلید idempotency).</td></tr><tr><td><code>R-14</code></td><td>رویداد دامنه درون تراکنش، رویداد یکپارچه بیرون</td><td>رویداد دامنه جزئی از مدل است و آزادانه تغییر می‌کند؛ رویداد یکپارچه قرارداد عمومی و پایدار است. این دو را قاطی نکن.</td></tr><tr><td><code>R-15</code> ★</td><td>انتشار مطمئن = Outbox</td><td>«ذخیره‌ی تغییر» و «ثبت رویداد» باید در یک تراکنش باشند؛ انتشار پس از Commit و به‌صورت At-least-once.</td></tr><tr><td><code>R-16</code></td><td>مصرف‌کننده باید idempotent باشد</td><td>با At-least-once، تکرار اجتناب‌ناپذیر است: <code class='i'>EventId</code> را در همان تراکنشِ تغییر ذخیره کن.</td></tr><tr><td><code>R-17</code></td><td>قواعد کسب‌وکار در دامنه می‌مانند</td><td>لایه‌ی اپلیکیشن هماهنگ می‌کند (تراکنش، پورت)، نه اینکه قاعده بنویسد. اگر در Handler یک <code class='i'>if</code> کسب‌وکاری دیدی، جای اشتباهی است.</td></tr><tr><td><code>R-18</code></td><td>هر Bounded Context مدل خودش را دارد</td><td>یک مدل مشترک برای «کالا» در دو Context، به مدل آنمیک مشترک می‌رسد. مدل‌ها مستقل‌اند؛ ترجمه با ACL.</td></tr><tr><td><code>R-19</code></td><td>مرز را با قرارداد عمومی نگه دار</td><td>ماژول دیگران فقط <code class='i'>ICatalogApi</code> را می‌بینند، نه <code class='i'>Product</code> و نه <code class='i'>CatalogDbContext</code>.</td></tr><tr><td><code>R-20</code></td><td>سرویس دامنه: بی‌حالت و بدون I/O</td><td>عملیاتی که مفهومی از دامنه است ولی مال یک موجودیت نیست. اگر به دیتابیس یا شبکه نیاز دارد، سرویس اپلیکیشن است.</td></tr><tr><td><code>R-21</code></td><td>CQRS: مدل خواندن و نوشتن جدا</td><td>خواندن Aggregate را بارگذاری نمی‌کند. دو دیتابیس لازم نیست؛ دو مدل لازم است.</td></tr><tr><td><code>R-22</code></td><td>خطای قابل انتظار ≠ استثنا</td><td>«یافت نشد» و «سبد خالی است» با <code class='i'>Result</code> برمی‌گردند؛ استثنا برای شرایط غیرمنتظره است.</td></tr><tr><td><code>R-23</code></td><td>زمان و تصادف را تزریق کن</td><td><code class='i'>DateTime.Now</code> و <code class='i'>Guid.NewGuid</code> درون دامنه = تست غیرقطعی. زمان را پارامتر کن، شناسه را از بیرون بده (<code class='i'>TimeProvider</code>).</td></tr><tr><td><code>R-24</code></td><td>قواعد را بدون زیرساخت تست کن</td><td>اگر برای تست یک قاعده‌ی کسب‌وکار به دیتابیس نیاز داری، مدل به زیرساخت آلوده شده است.</td></tr><tr><td><code>R-25</code></td><td>معماری را با تست قفل کن</td><td>قانون وابستگی و «بدون setter عمومی» را با تست معماری تضمین کن؛ وگرنه ماه سوم پروژه بی‌صدا خراب می‌شود.</td></tr></tbody></table></div>
+      <div class="warn"><b>قانون‌ها ابزارند، نه مذهب</b>
+      <p>هر قانون یک «هزینه» و یک «سود» دارد. قانونی که سودش در دامنه‌ی شما صفر است، فقط پیچیدگی است.
+      DDD همیشه پاسخ نیست: برای سیستم‌های CRUD ساده، یک لایه‌ی ساده‌ی داده کافی و درست است.</p></div></section><section class="card" id="deep"><h2 id="deep"><span class="ic">⚙</span>توضیحات فنی</h2><p class="sub">تصمیم‌های طراحی، کد و دلیل هر تصمیم</p>
+      <h2 id="mapping"><span class="ic">🔁</span>شیء ارزشی را چطور ستون کنیم؟</h2><p class="sub">مبدل در برابر نوع تحت مالکیت</p><p>قاعده‌ی ساده: <b>یک‌فیلدی → مبدل مقدار</b>، <b>چندفیلدی → Owned Type</b>. هیچ‌کدام نیاز به setter عمومی یا سازنده‌ی عمومی ندارند، به شرطی که EF بتواند از سازنده‌ی خصوصی استفاده کند.</p><div class="code"><div class="bar"><span class="f">src/AftabShop.Infrastructure/Persistence/Configurations/OrderConfiguration.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="k">public</span> <span class="k">sealed</span> <span class="k">class</span> <span class="t">OrderConfiguration</span> : <span class="t">IEntityTypeConfiguration</span>&lt;<span class="t">Order</span>&gt;
+{
+    <span class="k">public</span> <span class="k">void</span> <span class="t">Configure</span>(<span class="t">EntityTypeBuilder</span>&lt;<span class="t">Order</span>&gt; builder)
+    {
+        builder.<span class="t">ToTable</span>(<span class="s">&quot;Orders&quot;</span>);
+        builder.<span class="t">HasKey</span>(order =&gt; order.<span class="t">Id</span>);
+
+        <span class="c">// ---- مقادیر تک‌ستونی: مبدل مقدار ----</span>
+        builder.<span class="t">Property</span>(order =&gt; order.<span class="t">Id</span>)
+            .<span class="t">HasConversion</span>(id =&gt; id.<span class="t">Value</span>, value =&gt; <span class="t">OrderId</span>.<span class="t">From</span>(value))
+            .<span class="t">ValueGeneratedNever</span>();
+
+        builder.<span class="t">Property</span>(order =&gt; order.<span class="t">Number</span>)
+            .<span class="t">HasConversion</span>(number =&gt; number.<span class="t">Value</span>, value =&gt; <span class="t">OrderNumber</span>.<span class="t">Create</span>(value))
+            .<span class="t">HasMaxLength</span>(<span class="n">32</span>).<span class="t">IsRequired</span>();
+
+        builder.<span class="t">HasIndex</span>(order =&gt; order.<span class="t">Number</span>).<span class="t">IsUnique</span>();
+
+        <span class="c">// SQLite از ORDER BY روی DateTimeOffset پشتیبانی نمی‌کند → ذخیره به‌صورت Ticks</span>
+        builder.<span class="t">Property</span>(order =&gt; order.<span class="t">CreatedAt</span>)
+            .<span class="t">HasConversion</span>(value =&gt; value.<span class="t">UtcTicks</span>, ticks =&gt; <span class="k">new</span> <span class="t">DateTimeOffset</span>(ticks, <span class="t">TimeSpan</span>.<span class="t">Zero</span>))
+            .<span class="t">IsRequired</span>();
+
+        <span class="c">// محاسبه‌شده‌ها هرگز ستون نمی‌شوند</span>
+        builder.<span class="t">Ignore</span>(order =&gt; order.<span class="t">Total</span>);
+        builder.<span class="t">Ignore</span>(order =&gt; order.<span class="t">PayableTotal</span>);
+        builder.<span class="t">Ignore</span>(order =&gt; order.<span class="t">DomainEvents</span>);
+    }
+}</code></pre></div><div class="tw"><table><thead><tr><th>نوع دامنه</th><th>شکل</th><th>روش نگاشت</th><th>نتیجه در دیتابیس</th></tr></thead><tbody><tr><td><code>OrderId</code>, <code>CustomerId</code></td><td>تک‌فیلدی</td><td>HasConversion</td><td>ستون <code>uniqueidentifier</code> / TEXT</td></tr><tr><td><code>Sku</code>, <code>OrderNumber</code></td><td>تک‌فیلدی</td><td>HasConversion + MaxLength</td><td>ستون متنی با ایندکس یکتا</td></tr><tr><td><code>Currency</code></td><td>تک‌فیلدی</td><td>HasConversion (Code)</td><td>ستون ۳ حرفی</td></tr><tr><td><code>Money</code></td><td>چندفیلدی</td><td>OwnsOne</td><td><code>DiscountAmount</code> + <code>DiscountCurrency</code></td></tr><tr><td><code>Address</code></td><td>چندفیلدی</td><td>OwnsOne</td><td>۶ ستون <code>Ship*</code></td></tr><tr><td><code>List&lt;OrderLine&gt;</code></td><td>مجموعه</td><td>HasMany + Field Access</td><td>جدول <code>OrderLines</code> با FK</td></tr></tbody></table></div><div class="bad"><b>دام: `Ignore` را فراموش کن</b><p>بدون <code class='i'>builder.Ignore(order =&gt; order.Total)</code>، EF تلاش می‌کند <code class='i'>Total</code> را ستون کند و شکست می‌خورد (پراپرتی بدون setter و از نوع Owned). هر پراپرتی محاسبه‌شده باید صریحاً نادیده گرفته شود.</p></div><h2 id="owned"><span class="ic">🧊</span>Owned Type در عمل</h2><p class="sub">چرا Money از struct به class تبدیل شد</p><p>این یکی از صادقانه‌ترین لحظه‌های دوره است: مدل دامنه به‌خاطر ORM تغییر کرد. اما «چگونه» تغییر کرد مهم است — تغییرناپذیری، سازنده‌ی خصوصی و ناورداها همه حفظ شدند؛ فقط <code class='i'>record struct</code> به <code class='i'>class</code> تبدیل شد.</p><div class="code"><div class="bar"><span class="f">src/AftabShop.Infrastructure/Persistence/Configurations/OrderConfiguration.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="c">// ---- اشیاء ارزشی چندفیلدی: Owned Type با نگاشت به همان جدول (Table Splitting) ----</span>
+builder.<span class="t">OwnsOne</span>(order =&gt; order.<span class="t">Discount</span>, money =&gt;
+{
+    money.<span class="t">Property</span>(m =&gt; m.<span class="t">Amount</span>).<span class="t">HasColumnName</span>(<span class="s">&quot;DiscountAmount&quot;</span>).<span class="t">IsRequired</span>();
+    money.<span class="t">Property</span>(m =&gt; m.<span class="t">Currency</span>)
+        .<span class="t">HasColumnName</span>(<span class="s">&quot;DiscountCurrency&quot;</span>)
+        .<span class="t">HasConversion</span>(currency =&gt; currency.<span class="t">Code</span>, code =&gt; <span class="t">Currency</span>.<span class="t">FromCode</span>(code))
+        .<span class="t">HasMaxLength</span>(<span class="n">3</span>).<span class="t">IsRequired</span>();
+});
+
+builder.<span class="t">OwnsOne</span>(order =&gt; order.<span class="t">ShippingAddress</span>, address =&gt;
+{
+    address.<span class="t">Property</span>(a =&gt; a.<span class="t">Province</span>).<span class="t">HasColumnName</span>(<span class="s">&quot;ShipProvince&quot;</span>).<span class="t">HasMaxLength</span>(<span class="n">100</span>);
+    address.<span class="t">Property</span>(a =&gt; a.<span class="t">City</span>).<span class="t">HasColumnName</span>(<span class="s">&quot;ShipCity&quot;</span>).<span class="t">HasMaxLength</span>(<span class="n">100</span>);
+    address.<span class="t">Property</span>(a =&gt; a.<span class="t">PostalCode</span>).<span class="t">HasColumnName</span>(<span class="s">&quot;ShipPostalCode&quot;</span>).<span class="t">HasMaxLength</span>(<span class="n">10</span>);
+});
+
+<span class="c">// ---- اقلام: EF باید از فیلد پشتیبان کار کند، نه از ناوبری فقط‌خواندنی ----</span>
+builder.<span class="t">Navigation</span>(order =&gt; order.<span class="t">Lines</span>)
+    .<span class="t">UsePropertyAccessMode</span>(<span class="t">PropertyAccessMode</span>.<span class="t">Field</span>)
+    .<span class="t">HasField</span>(<span class="s">&quot;_lines&quot;</span>);</code></pre></div><div class="tw"><table><thead><tr><th>معیار</th><th>record struct (مرحله ۰۱–۰۳)</th><th>class + Owned (مرحله ۰۴+)</th></tr></thead><tbody><tr><td>نگاشت EF به‌صورت Owned</td><td>پشتیبانی نمی‌شود</td><td>پشتیبانی می‌شود</td></tr><tr><td>تغییرناپذیری</td><td>بله (readonly)</td><td>بله (private set + private ctor)</td></tr><tr><td>برابری مقداری</td><td>خودکار</td><td>دستی از طریق <code>ValueObject</code></td></tr><tr><td>هزینه‌ی حافظه</td><td>کمتر (stack)</td><td>بیشتر (heap)</td></tr></tbody></table></div><h2 id="uow"><span class="ic">🧾</span>واحد کار و مرز تراکنش</h2><p class="sub">و نقصی که آگاهانه می‌پذیریم</p><p><code class='i'>EfUnitOfWork</code> نسخه‌ی این مرحله دو کار می‌کند: ذخیره و انتشار رویدادهای دامنه. اما ترتیب «ذخیره → انتشار» یک شکاف دارد: اگر پروسه بین آن دو از کار بیفتد، داده ذخیره شده و رویداد گم شده است.</p><div class="code"><div class="bar"><span class="f">src/AftabShop.Infrastructure/Persistence/EfUnitOfWork.cs (نسخه‌ی مرحله ۰۴)</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="k">public</span> <span class="k">sealed</span> <span class="k">class</span> <span class="t">EfUnitOfWork</span>(<span class="t">AftabShopDbContext</span> dbContext, <span class="t">IDomainEventPublisher</span> publisher, <span class="t">ILogger</span>&lt;<span class="t">EfUnitOfWork</span>&gt; logger) : <span class="t">IUnitOfWork</span>
+{
+    <span class="k">public</span> <span class="k">async</span> <span class="t">Task</span>&lt;int&gt; <span class="t">SaveChangesAsync</span>(<span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>)
+    {
+        <span class="c">// ۱) رویدادها را «پیش از» ذخیره جمع می‌کنیم (بعد از ذخیره، دامنه پاک می‌شود)</span>
+        <span class="k">var</span> aggregates = dbContext.<span class="t">ChangeTracker</span>.<span class="t">Entries</span>&lt;<span class="t">IHasDomainEvents</span>&gt;()
+            .<span class="t">Select</span>(entry =&gt; entry.<span class="t">Entity</span>)
+            .<span class="t">Where</span>(aggregate =&gt; aggregate.<span class="t">DomainEvents</span>.<span class="t">Count</span> &gt; <span class="n">0</span>)
+            .<span class="t">ToList</span>();
+
+        <span class="k">var</span> domainEvents = aggregates.<span class="t">SelectMany</span>(a =&gt; a.<span class="t">DomainEvents</span>).<span class="t">ToList</span>();
+
+        <span class="c">// ۲) یک SaveChanges = یک تراکنش ضمنی</span>
+        <span class="k">var</span> affectedRows = <span class="k">await</span> dbContext.<span class="t">SaveChangesAsync</span>(cancellationToken);
+
+        <span class="k">foreach</span> (<span class="k">var</span> aggregate in aggregates)
+            aggregate.<span class="t">ClearDomainEvents</span>();
+
+        <span class="k">if</span> (domainEvents.<span class="t">Count</span> == <span class="n">0</span>)
+            <span class="k">return</span> affectedRows;
+
+        <span class="k">try</span>
+        {
+            <span class="k">await</span> publisher.<span class="t">PublishAsync</span>(domainEvents, cancellationToken);
+        }
+        <span class="k">catch</span> (<span class="t">Exception</span> exception)
+        {
+            <span class="c">// TODO(مرحله ۰۷): با Outbox، رویداد در همان تراکنش ذخیره می‌شود</span>
+            logger.<span class="t">LogError</span>(exception, <span class="s">&quot;انتشار {Count} رویداد دامنه ناموفق بود؛ رویدادها از دست رفتند.&quot;</span>, domainEvents.<span class="t">Count</span>);
+        }
+
+        <span class="k">return</span> affectedRows;
+    }
+}</code></pre></div><div class="warn"><b>این باگ را مستند کن، پنهان نکن</b><p>کد بالا <code class='i'>catch</code> دارد و فقط لاگ می‌کند. این «بهبود» نیست، «افشا» است: سیستم می‌داند که ممکن است رویداد گم شود. راه‌حل واقعی، الگوی Outbox و تراکنش واحد است — مرحله ۰۷. الگوی حرفه‌ای: بدهی فنی را در کد و مستندات علامت بزن، نه اینکه آن را فراموش کنی.</p></div><h2 id="seq"><span class="ic">🔢</span>شماره‌ی سفارش بدون مسابقه</h2><p class="sub">چرا Read-Modify-Write شکست می‌خورد</p><p>دو درخواست هم‌زمان، هر دو شمارنده را ۵ می‌خوانند، هر دو ۶ می‌نویسند → دو سفارش با یک شماره. راه‌حل: یک دستور اتمیک UPSERT که هم‌زمان «درج یا افزایش» می‌کند و مقدار نهایی را برمی‌گرداند.</p><div class="code"><div class="bar"><span class="f">src/AftabShop.Infrastructure/Persistence/EfOrderNumberGenerator.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="c">/// &lt;summary&gt;تولید شماره‌ی سفارش با UPSERT اتمیک — بدون Read-Modify-Write و بدون شماره‌ی تکراری.&lt;/summary&gt;</span>
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">class</span> <span class="t">EfOrderNumberGenerator</span>(<span class="t">AftabShopDbContext</span> dbContext) : <span class="t">IOrderNumberGenerator</span>
+{
+    <span class="k">private</span> const string <span class="t">UpsertCommand</span> = <span class="s">&quot;&quot;</span><span class="s">&quot;
+        INSERT INTO OrderNumberSequences (Date, LastNumber) VALUES ($date, 1)
+        ON CONFLICT(Date) DO UPDATE SET LastNumber = LastNumber + 1
+        RETURNING LastNumber;
+        &quot;</span><span class="s">&quot;&quot;</span>;
+
+    <span class="k">public</span> <span class="k">async</span> <span class="t">Task</span>&lt;<span class="t">OrderNumber</span>&gt; <span class="t">NextAsync</span>(<span class="t">DateOnly</span> today, <span class="t">CancellationToken</span> cancellationToken = <span class="k">default</span>)
+    {
+        <span class="k">var</span> connection = dbContext.<span class="t">Database</span>.<span class="t">GetDbConnection</span>();
+        <span class="k">if</span> (connection.<span class="t">State</span> != <span class="t">ConnectionState</span>.<span class="t">Open</span>)
+            <span class="k">await</span> connection.<span class="t">OpenAsync</span>(cancellationToken);
+
+        <span class="k">await</span> <span class="k">using</span> <span class="k">var</span> command = connection.<span class="t">CreateCommand</span>();
+        command.<span class="t">CommandText</span> = <span class="t">UpsertCommand</span>;
+        command.<span class="t">Transaction</span> = (<span class="t">SqliteTransaction</span>?)dbContext.<span class="t">Database</span>.<span class="t">CurrentTransaction</span>?.<span class="t">GetDbTransaction</span>();
+        command.<span class="t">Parameters</span>.<span class="t">Add</span>(<span class="k">new</span> <span class="t">SqliteParameter</span>(<span class="s">&quot;$date&quot;</span>, today.<span class="t">ToString</span>(<span class="s">&quot;yyyy-MM-dd&quot;</span>)));
+
+        <span class="k">var</span> sequence = <span class="t">Convert</span>.<span class="t">ToInt32</span>(<span class="k">await</span> command.<span class="t">ExecuteScalarAsync</span>(cancellationToken), <span class="t">CultureInfo</span>.<span class="t">InvariantCulture</span>);
+        <span class="k">return</span> <span class="t">OrderNumber</span>.<span class="t">Generate</span>(today, sequence);
+    }
+}</code></pre></div><div class="tw"><table><thead><tr><th>روش</th><th>هم‌زمانی امن؟</th><th>توضیح</th></tr></thead><tbody><tr><td><code>MAX(Number) + 1</code> در C#</td><td>نه</td><td>مسابقه‌ی کلاسیک؛ شماره‌ی تکراری</td></tr><tr><td>Sequence دیتابیس (SQL Server)</td><td>بله</td><td>معادل استاندارد، اما مخصوص موتور</td></tr><tr><td><code>INSERT … ON CONFLICT … RETURNING</code></td><td>بله</td><td>همان چیزی که این‌جا استفاده می‌شود</td></tr><tr><td>GUID به‌جای شماره‌ی انسانی</td><td>بله</td><td>اما شماره‌ی قابل‌گفتن با مشتری را از دست می‌دهیم</td></tr></tbody></table></div><div class="note"><b>چرا هم GUID داریم هم شماره؟</b><p><code class='i'>OrderId</code> برای سیستم است (کلید، ارجاع، یکتایی)؛ <code class='i'>OrderNumber</code> برای انسان است (تلفن، فاکتور، پیگیری). این دو را قاطی نکنید.</p></div><h2 id="tests"><span class="ic">🧪</span>تست ماندگاری با SQLite واقعی</h2><p class="sub">بدون mock کردن DbContext</p><p>Mock کردن <code class='i'>DbContext</code> تقریباً همیشه تلاش غلطی است: آن‌چه باید تست شود، نگاشت و رفتار واقعی است. راه‌حل: یک <code class='i'>SqliteTestContext</code> با اتصال درون‌حافظه و اجرای مهاجرت‌ها.</p><div class="code"><div class="bar"><span class="f">tests/AftabShop.Infrastructure.Tests/PersistenceMappingTests.cs</span><button class="copy" data-act="copy">کپی</button></div><pre><code><span class="k">await</span> <span class="k">using</span> <span class="k">var</span> context = <span class="t">SqliteTestContext</span>.<span class="t">Create</span>();   <span class="c">// اتصال باز + Migrate</span>
+
+<span class="k">var</span> order = <span class="t">OrderTestData</span>.<span class="t">DraftOrder</span>();
+order.<span class="t">AddLine</span>(..., <span class="t">Quantity</span>.<span class="t">Create</span>(<span class="n">2</span>), now);
+
+context.<span class="t">Orders</span>.<span class="t">Add</span>(order);
+<span class="k">await</span> context.<span class="t">SaveChangesAsync</span>();
+context.<span class="t">ChangeTracker</span>.<span class="t">Clear</span>();
+
+<span class="k">var</span> loaded = <span class="k">await</span> context.<span class="t">Orders</span>.<span class="t">Include</span>(o =&gt; o.<span class="t">Lines</span>).<span class="t">SingleAsync</span>(o =&gt; o.<span class="t">Id</span> == order.<span class="t">Id</span>);
+
+<span class="t">Assert</span>.<span class="t">Equal</span>(order.<span class="t">Total</span>.<span class="t">Amount</span>, loaded.<span class="t">Total</span>.<span class="t">Amount</span>);          <span class="c">// Owned Type درست بازسازی شد</span>
+<span class="t">Assert</span>.<span class="t">Single</span>(loaded.<span class="t">Lines</span>);                                    <span class="c">// فیلد پشتیبان درست پر شد</span>
+<span class="t">Assert</span>.<span class="t">Equal</span>(<span class="t">OrderStatus</span>.<span class="t">Draft</span>, loaded.<span class="t">Status</span>);                  <span class="c">// enum به رشته و برگشت</span></code></pre></div><div class="warn"><b>نکته‌ی محیطی واقعی</b><p>SQLite وقتی فایل دیتابیس داخل پوشه‌ی پروژه ساخته شود، در برخی محیط‌ها <code class='i'>disk I/O error</code> می‌دهد. در این دوره دیتابیس‌ها همیشه در مسیر موقت (<code class='i'>/tmp</code>) ساخته می‌شوند. جزئیات کوچک، ساعت‌ها وقت می‌گیرند.</p></div></section><section class="card" id="files"><h2 id="files"><span class="ic">🗂</span>نقشه‌ی فایل‌ها</h2><p class="sub">کجای کد چه چیزی است</p>
+      <div class="tree">stages/04-persistence-efcore/
+├─ src/AftabShop.Infrastructure/
+│  ├─ Persistence/
+│  │  ├─ AftabShopDbContext.cs
+│  │  ├─ AftabShopDbContextFactory.cs     ← برای dotnet ef
+│  │  ├─ Configurations/OrderConfiguration.cs
+│  │  ├─ EfUnitOfWork.cs
+│  │  ├─ EfOrderNumberGenerator.cs        ← UPSERT اتمیک
+│  │  ├─ Repositories/EfOrderRepository.cs
+│  │  ├─ Models/OrderNumberSequence.cs
+│  │  └─ Migrations/20261226062140_InitialCreate.cs
+│  ├─ Events/InProcessDomainEventPublisher.cs
+│  └─ DependencyInjection/DependencyInjection.cs
+├─ src/AftabShop.Domain/                  ← Money/ProductRef/Address → class
+└─ tests/AftabShop.Infrastructure.Tests/
+   ├─ Infrastructure/SqliteTestContext.cs
+   └─ PersistenceMappingTests.cs</div>
+      <p class="muted">برای دیدن تفاوت با مرحله‌ی بعد:
+      <code class="i">diff -ru stages/04-persistence-efcore/src stages/NEXT/src</code></p></section><section class="card" id="check"><h2 id="check"><span class="ic">✔</span>چک‌لیست و دام‌های مرحله</h2><p class="sub">پیش از رفتن به مرحله‌ی بعد، این‌ها را بررسی کنید</p>
+      <h3>چک‌لیست پذیرش</h3><ul class="check"><li><span><code class='i'>dotnet test</code> → ۶۵ تست سبز.</span></li><li><span><code class='i'>dotnet ef migrations has-pending-model-changes</code> می‌گوید «No changes» (مدل و مهاجرت هم‌خوان).</span></li><li><span>تست نگاشت: ساخت → ذخیره → پاک‌کردن ChangeTracker → بارگذاری مجدد → مقادیر برابر.</span></li><li><span>دو سفارش هم‌زمان در یک روز، دو شماره‌ی متفاوت می‌گیرند.</span></li><li><span>هیچ پراپرتی محاسبه‌شده‌ای در دیتابیس ستون ندارد.</span></li><li><span>هیچ setter عمومی به‌خاطر EF اضافه نشده است (چک با grep).</span></li></ul>
+      <h3>اشتباهات رایجی که این مرحله از آن‌ها پرهیز می‌کند</h3><ul><li><b>public setter برای راحتی EF</b>: کپسوله‌سازی می‌رود و ناورداها می‌شکنند.</li><li><b>Ignore نکردن پراپرتی‌های محاسبه‌شده</b>: خطای مدل‌سازی یا ستون‌های بی‌معنی.</li><li><b>Include نکردن اقلام</b>: <code class='i'>Lines</code> خالی بارگذاری می‌شود و Aggregate ناقص ساخته می‌شود.</li><li><b>Read-Modify-Write برای شمارنده</b>: شماره‌ی تکراری زیر بار هم‌زمانی.</li><li><b>DbContext Singleton</b>: نشت داده بین درخواست‌ها و خطاهای عجیب هم‌زمانی.</li><li><b>ذخیره‌ی DateTimeOffset بدون تبدیل در SQLite</b>: <code class='i'>ORDER BY</code> روی تاریخ، نتیجه‌ی غلط می‌دهد.</li></ul></section><section class="card" id="refs"><h2 id="refs"><span class="ic">📚</span>منابع و مراجع</h2><p class="sub">هر ادعا در این سند ریشه در یکی از این منابع دارد</p>
+      <div class="refs"><div class="ref"><div class="n">1</div><div>
+          <b>Entity Framework Core — مستندات رسمی</b><div class="meta">Microsoft Learn</div>
+          <a href="https://learn.microsoft.com/ef/core/" target="_blank" rel="noopener">https://learn.microsoft.com/ef/core/</a>
+          <div class="why">مرجع نگاشت، مهاجرت و رفتار ChangeTracker.</div></div></div><div class="ref"><div class="n">2</div><div>
+          <b>Owned Entity Types</b><div class="meta">Microsoft Learn — EF Core</div>
+          <a href="https://learn.microsoft.com/ef/core/modeling/owned-entities" target="_blank" rel="noopener">https://learn.microsoft.com/ef/core/modeling/owned-entities</a>
+          <div class="why">نگاشت اشیاء ارزشی چندفیلدی (Table Splitting).</div></div></div><div class="ref"><div class="n">3</div><div>
+          <b>Value Conversions</b><div class="meta">Microsoft Learn — EF Core</div>
+          <a href="https://learn.microsoft.com/ef/core/modeling/value-conversions" target="_blank" rel="noopener">https://learn.microsoft.com/ef/core/modeling/value-conversions</a>
+          <div class="why">مبدل شناسه‌های نوع‌دار، enum به رشته و انواع سفارشی.</div></div></div><div class="ref"><div class="n">4</div><div>
+          <b>Dependency injection در .NET</b><div class="meta">Microsoft Learn</div>
+          <a href="https://learn.microsoft.com/dotnet/core/extensions/dependency-injection" target="_blank" rel="noopener">https://learn.microsoft.com/dotnet/core/extensions/dependency-injection</a>
+          <div class="why">چرخه‌ی عمر (Singleton/Scoped/Transient) و خطای «Cannot resolve scoped from root».</div></div></div><div class="ref"><div class="n">5</div><div>
+          <b>SQLite — محدودیت انواع داده</b><div class="meta">Microsoft Learn</div>
+          <a href="https://learn.microsoft.com/dotnet/standard/data/sqlite/types" target="_blank" rel="noopener">https://learn.microsoft.com/dotnet/standard/data/sqlite/types</a>
+          <div class="why">پشتیبانی DateTimeOffset و دام ORDER BY در SQLite.</div></div></div><div class="ref"><div class="n">6</div><div>
+          <b>Implementing Domain-Driven Design</b><div class="meta">Vaughn Vernon — Addison-Wesley, 2013 (کتاب قرمز)</div>
+          <a href="https://www.informit.com/store/implementing-domain-driven-design-9780321834577" target="_blank" rel="noopener">https://www.informit.com/store/implementing-domain-driven-design-9780321834577</a>
+          <div class="why">پل نظریه تا کد: اندازه‌ی Aggregate، Repository، Domain Event و Context Mapping.</div></div></div><div class="ref"><div class="n">7</div><div>
+          <b>Domain-Driven Design: Tackling Complexity in the Heart of Software</b><div class="meta">Eric Evans — Addison-Wesley, 2003 (کتاب آبی)</div>
+          <a href="https://www.domainlanguage.com/ddd/" target="_blank" rel="noopener">https://www.domainlanguage.com/ddd/</a>
+          <div class="why">منبع اصلی مفاهیم Aggregate، Bounded Context، زبان فراگیر و مدل غنی.</div></div></div></div>
+      <div class="note"><b>چطور منبع را به کار ببرید؟</b>
+      <p>اگر جایی از این سند با منبع اصلی تفاوت داشت، به منبع اصلی تکیه کنید و تفاوت را در تیم به بحث بگذارید؛
+      DDD در جزئیات (مثل «اندازه‌ی Aggregate») نظر یکسان ندارد و تصمیم باید بر اساس دامنه‌ی خودتان گرفته شود.</p></div></section>
+    <div class="nav2"><a href="03-application-layer.html"><div class="lbl">→ مرحله‌ی قبل</div><div class="ttl">۰۳ — لایه‌ی اپلیکیشن</div></a><a class="next" href="05-web-api.html"><div class="lbl">مرحله‌ی بعد ←</div><div class="ttl">۰۵ — وب‌ای‌پی‌آی با Minimal API</div></a></div>
+    <footer class="foot">
+      دوره‌ی DDD کدمحور با .NET 10 · پروژه‌ی آفتاب‌شاپ · ۱۴۰۴/۱۰/۰۵ — 2026-12-26<br>
+      این سند مستقل و آفلاین است: بدون CDN، بدون فونت خارجی، بدون شبکه. مرجع کد: <code class="i">stages/04-persistence-efcore</code>
+    </footer>
+  </main>
+</div>
+<button class="totop" title="بازگشت به بالا">↑</button>
+
+<script>
+(function(){
+  // تم روشن/تاریک
+  var root=document.documentElement;
+  try{ var saved=localStorage.getItem('ddd-theme'); if(saved) root.setAttribute('data-theme',saved); }catch(e){}
+  document.addEventListener('click',function(e){
+    var t=e.target.closest('[data-act]'); if(!t) return;
+    var act=t.getAttribute('data-act');
+    if(act==='theme'){
+      var next = root.getAttribute('data-theme')==='dark' ? 'light':'dark';
+      root.setAttribute('data-theme',next);
+      try{ localStorage.setItem('ddd-theme',next); }catch(e){}
+    }
+    if(act==='print'){ window.print(); }
+    if(act==='copy'){
+      var pre=t.closest('.code').querySelector('pre');
+      var txt=pre.innerText;
+      if(navigator.clipboard){ navigator.clipboard.writeText(txt); }
+      t.textContent='کپی شد ✓'; setTimeout(function(){ t.textContent='کپی'; },1400);
+    }
+  });
+  // نوار پیشرفت
+  var bar=document.getElementById('progress');
+  var toTop=document.querySelector('.totop');
+  window.addEventListener('scroll',function(){
+    var h=document.documentElement;
+    var p=(h.scrollTop)/(h.scrollHeight-h.clientHeight)*100;
+    if(bar) bar.style.width=p+'%';
+    if(toTop) toTop.classList.toggle('show', h.scrollTop>600);
+  },{passive:true});
+  if(toTop) toTop.addEventListener('click',function(){ window.scrollTo({top:0,behavior:'smooth'}); });
+  // فهرست مطالب + ردیابی
+  var main=document.querySelector('main');
+  var toc=document.querySelector('.toc-links');
+  if(main && toc){
+    var heads=main.querySelectorAll('section.card > h2, section.card h3');
+    heads.forEach(function(h,i){
+      if(!h.id) h.id='h-'+i;
+      var a=document.createElement('a');
+      a.href='#'+h.id; a.textContent=h.getAttribute('data-toc')||h.textContent.trim();
+      if(h.tagName==='H3') a.className='sub';
+      toc.appendChild(a);
+    });
+    var links=toc.querySelectorAll('a');
+    var obs=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){
+          links.forEach(function(l){ l.classList.remove('active'); });
+          var active=toc.querySelector('a[href="#'+en.target.id+'"]');
+          if(active) active.classList.add('active');
+        }
+      });
+    },{rootMargin:'-90px 0px -75% 0px'});
+    heads.forEach(function(h){ obs.observe(h); });
+  }
+})();
+</script>
+
+</body></html>

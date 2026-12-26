@@ -1,0 +1,54 @@
+### متغیرها
+@host = http://localhost:5080
+@orderId = {{createOrder.response.body.$.orderId}}
+@productId = 11111111-1111-1111-1111-111111111111
+
+### ۱) سلامتی
+GET {{host}}/health
+
+### ۲) فهرست کالاها (شناسه‌ها را از این‌جا بردارید)
+GET {{host}}/api/products
+
+### ۳) ساخت سفارش
+# @name createOrder
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "customerId": "8f0f64a0-1111-4a3b-9d3a-2b1c1a1b1c1d",
+  "currencyCode": "IRR"
+}
+
+### ۴) افزودن کالا
+POST {{host}}/api/orders/{{orderId}}/lines
+Content-Type: application/json
+
+{
+  "productId": "{{productId}}",
+  "quantity": 2
+}
+
+### ۵) ثبت نهایی سفارش
+POST {{host}}/api/orders/{{orderId}}/place
+Content-Type: application/json
+
+{
+  "province": "تهران",
+  "city": "تهران",
+  "street": "خیابان ولیعصر، پلاک ۱۲",
+  "postalCode": "1234567890",
+  "receiverName": "سمیرا رضایی",
+  "phoneNumber": "09121234567"
+}
+
+### ۶) دریافت سفارش
+GET {{host}}/api/orders/{{orderId}}
+
+### ۷) تلاش برای افزودن کالا به سفارش ثبت‌شده (باید 409 Conflict با کد order.status.placed بدهد)
+POST {{host}}/api/orders/{{orderId}}/lines
+Content-Type: application/json
+
+{
+  "productId": "{{productId}}",
+  "quantity": 1
+}
