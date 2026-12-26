@@ -10,6 +10,12 @@ namespace AftabShop.Api.Tests;
 ///
 /// چرا فایل موقت و نه InMemory provider؟ چون InMemory، محدودیت‌ها و رفتار SQLite را شبیه‌سازی نمی‌کند؛
 /// تست یکپارچه‌ای که روی دیتابیس واقعی اجرا نشود، اعتماد کاذب می‌دهد.
+///
+/// نکته‌ی مهم مرحله ۱۰ (که در عمل وقت زیادی گرفت): <c>Program</c> تنظیمات را در همان
+/// لحظه‌ی راه‌اندازی می‌خواند، ولی <c>ConfigureAppConfiguration</c> این کارخانه پس از آن اجرا می‌شود.
+/// پس هر تنظیمی که <b>پیش از</b> <c>builder.Build()</c> خوانده شود باید از راه
+/// <b>متغیر محیطی</b> برسد (مثل <c>ConnectionStrings__AftabCatalog</c> و <c>Auth__SigningKey</c>) —
+/// همان روشی که در استقرار واقعی هم به کار می‌رود.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
@@ -19,23 +25,19 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// <summary>کلید پایانه‌ی توکن توسعه در تست‌ها.</summary>
     public const string TestDevApiKey = "test-dev-key";
 
-    /// <summary>
-    /// نکته‌ی مهم (مرحله ۱۰): <c>Program</c> تنظیمات احراز هویت را در همان لحظه‌ی راه‌اندازی می‌خواند،
-    /// پیش از آن‌که <c>ConfigureAppConfiguration</c> این کارخانه اعمال شود. بنابراین این مقادیر
-    /// هم به‌صورت متغیر محیطی (که بالاترین اولویت را دارد) تنظیم می‌شوند:
-    /// <c>Auth__SigningKey</c> و <c>Auth__DevApiKey</c>.
-    /// این همان روشی است که در استقرار واقعی هم استفاده می‌شود — نه کلید در فایل.
-    /// </summary>
+    // یک جفت پایگاه‌داده‌ی موقت برای کل پروسه‌ی تست (هر اجرا، فایل تازه).
+    private static readonly string OrderingDatabase = Path.Combine(Path.GetTempPath(), $"aftab-order-{Guid.NewGuid():N}.db");
+    private static readonly string CatalogDatabase = Path.Combine(Path.GetTempPath(), $"aftab-catalog-{Guid.NewGuid():N}.db");
+
     static ApiFactory()
     {
-        Environment.SetEnvironmentVariable("Auth__SigningKey", TestSigningKey);
-        Environment.SetEnvironmentVariable("Auth__DevApiKey", TestDevApiKey);
+        Environment.SetEnvironmentVariable("ConnectionStrings__AftabShop", $"Data Source={OrderingDatabase}");
+        Environment.SetEnvironmentVariable("ConnectionStrings__AftabCatalog", $"Data Source={CatalogDatabase}");
         Environment.SetEnvironmentVariable("Auth__Issuer", "AftabShop");
         Environment.SetEnvironmentVariable("Auth__Audience", "AftabShopClients");
+        Environment.SetEnvironmentVariable("Auth__SigningKey", TestSigningKey);
+        Environment.SetEnvironmentVariable("Auth__DevApiKey", TestDevApiKey);
     }
-
-    private readonly string _orderingDatabase = Path.Combine(Path.GetTempPath(), $"aftab-order-{Guid.NewGuid():N}.db");
-    private readonly string _catalogDatabase = Path.Combine(Path.GetTempPath(), $"aftab-catalog-{Guid.NewGuid():N}.db");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -45,14 +47,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:AftabShop"] = $"Data Source={_orderingDatabase}",
-                ["ConnectionStrings:AftabCatalog"] = $"Data Source={_catalogDatabase}",
                 ["Pricing:DiscountPercent"] = "10",
-                ["Auth:Issuer"] = "AftabShop",
-                ["Auth:Audience"] = "AftabShopClients",
-                ["Auth:SigningKey"] = TestSigningKey,
-                ["Auth:DevApiKey"] = TestDevApiKey,
-                ["Auth:ExpiryMinutes"] = "60",
             });
         });
     }
@@ -64,7 +59,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         if (!disposing)
             return;
 
-        foreach (var path in new[] { _orderingDatabase, _catalogDatabase })
+        Delete(OrderingDatabase);
+        Delete(CatalogDatabase);
+
+        static void Delete(string path)
         {
             try
             {
@@ -77,4 +75,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             }
         }
     }
+}
+
+/// <summary>
+/// همه‌ی تست‌های API یک مجموعه‌ی واحدند: یک کارخانه، یک جفت دیتابیس، اجرای ترتیبی.
+/// چرا؟ چون متغیر محیطی (کلید امضا و مسیر دیتابیس) در سطح پروسه است؛ دو کارخانه‌ی موازی
+/// با یک متغیر محیطی، همان دیتابیس را قرض می‌گیرند و تست‌ها به هم اثر می‌گذارند.
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class ApiCollection : ICollectionFixture<ApiFactory>
+{
+    public const string Name = "AftabShop API";
 }

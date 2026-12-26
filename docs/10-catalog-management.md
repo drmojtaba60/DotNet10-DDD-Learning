@@ -390,20 +390,49 @@ public async Task رویدادهای_دامنه_پس_از_ذخیره_منتشر_
 | توکن منقضی (ساخته‌شده در تست) | ۴۰۱ |
 | `GET /api/products` بدون توکن | ۲۰۰ |
 
-نکته‌ای که وقت زیادی گرفت: `Program` تنظیمات احراز هویت را **در همان لحظه‌ی راه‌اندازی** می‌خواند،
-پیش از آن‌که `ConfigureAppConfiguration` کارخانه‌ی تست اعمال شود. راه‌حل، همان راه‌حل تولید است:
-**متغیر محیطی** (`Auth__SigningKey`, `Auth__DevApiKey`) که بالاترین اولویت را دارد. کلید هرگز در کد نمی‌آید.
-
-### یک تست شکننده که اصلاح شد
-
-تست «موجودی پس از ثبت سفارش کم می‌شود» به ترتیب اجرا وابسته بود: چند تست کلاس، موجودی یک کالای مشترک را مصرف می‌کردند
-و اگر موجودی به صفر می‌رسید، انتظار `-۲` بی‌معنا می‌شد. حالا خود تست، موجودی را با پایانه‌ی مدیریتی به سطح مشخص می‌رساند:
+نکته‌ای که وقت زیادی گرفت و ارزشش را داشت: `Program` تنظیمات را **در همان لحظه‌ی راه‌اندازی** می‌خواند،
+پیش از آن‌که `ConfigureAppConfiguration` کارخانه‌ی تست اعمال شود. پس هر تنظیمی که پیش از `builder.Build()`
+خوانده می‌شود باید از راه **متغیر محیطی** برسد — همان روشی که در استقرار واقعی هم به کار می‌رود:
 
 ```csharp
-var admin = await ApiTestAuth.CreateAdminClientAsync(factory);
-await admin.PostAsJsonAsync($"/api/products/{SampleProduct}/restock", new { quantity = 5 });
-var stockBefore = await GetStockAsync(client, SampleProduct);   // حالا قطعی است
+static ApiFactory()
+{
+    Environment.SetEnvironmentVariable("ConnectionStrings__AftabCatalog", $"Data Source={CatalogDatabase}");
+    Environment.SetEnvironmentVariable("Auth__SigningKey", TestSigningKey);
+    Environment.SetEnvironmentVariable("Auth__DevApiKey", TestDevApiKey);
+}
 ```
+
+و یک نتیجه‌ی مهم: چون متغیر محیطی در سطح **پروسه** است، دو کارخانه‌ی موازی نمی‌توانند دو دیتابیس متفاوت داشته باشند.
+پس همه‌ی تست‌های API در یک «مجموعه» (Collection) با یک کارخانه‌ی مشترک و یک جفت دیتابیس اجرا می‌شوند:
+
+```csharp
+[CollectionDefinition(Name)]
+public sealed class ApiCollection : ICollectionFixture<ApiFactory> { public const string Name = "AftabShop API"; }
+```
+
+پیش از این اصلاح، تست‌ها روی فایل `aftabshop-catalog.db` در پوشه‌ی `bin` اجرا می‌شدند: داده‌ی اجرای قبلی
+باقی می‌ماند، کد کالای تکراری می‌شد و تستی که باید سبز باشد قرمز می‌شد. تست ایزوله یعنی همین.
+
+### دو تست شکننده که اصلاح شدند
+
+**۱) تست موجودی به ترتیب اجرا وابسته بود.** چند تست کلاس، موجودی یک کالای مشترک را مصرف می‌کردند
+و اگر موجودی به صفر می‌رسید، انتظار `stockBefore - 2` بی‌معنا می‌شد. حالا خود تست، کالای اختصاصی می‌سازد:
+
+```csharp
+var sku = $"ABK-{Interlocked.Increment(ref _skuSequence)}";     // قالب ABK-#### (قاعده‌ی دامنه‌ی سفارش)
+var created = await admin.PostAsJsonAsync("/api/products", new { sku, title = "کتاب تست موجودی",
+    priceAmount = 450_000m, currencyCode = "IRR", initialStock = 10 });
+```
+
+**۲) دو قاعده‌ی بین‌BC که در تست لو رفتند** — و هر دو، درس واقعی این مرحله‌اند:
+
+| چه چیزی لو رفت | چرا | نتیجه |
+|---|---|---|
+| قالب کد کالا در دو BC یکی نیست | دامنه‌ی سفارش `ABK-####` را اجباری می‌داند، کاتالوگ فقط طول را چک می‌کند | کالایی که در کاتالوگ معتبر است، ممکن است در سبد خرید رد شود |
+| حداقل مبلغ سفارش | قاعده‌ی مرحله ۰۲ (`order.min_amount`) | کالای ارزان‌تر، سفارش را به ۴۰۹ می‌برد |
+
+این‌ها باگ تست نیستند؛ **تفاوت مدل‌ها در دو Bounded Context** هستند و ACL دقیقاً همین‌جا خودش را نشان می‌دهد.
 
 ---
 
@@ -417,7 +446,10 @@ var stockBefore = await GetStockAsync(client, SampleProduct);   // حالا قط
 | پایانه‌ی توکن توسعه در تولید | هر کسی می‌تواند Admin شود | سیم‌کشی مشروط به `IsDevelopment` |
 | `clock.GetUtcNow()` درون هندلر | تست غیرقطعی | `TimeProvider` تزریق‌شده (`R-23`) |
 | رویداد منتشرشده‌ی تکراری | `StockReserved` دوباره در ذخیره‌ی بعدی | جمع‌آوری رویدادها + `ClearDomainEvents` پس از انتشار |
-| تست وابسته به ترتیب | سبز/قرمزِ تصادفی | هر تست، وضعیت خودش را بسازد (restock در ابتدا) |
+| تست وابسته به ترتیب | سبز/قرمزِ تصادفی | هر تست، وضعیت خودش را بسازد (کالای اختصاصی) |
+| تنظیمات کارخانه‌ی تست بی‌اثر | برنامه با دیتابیس پیش‌فرض و کلید پیش‌فرض بالا می‌آید | متغیر محیطی (`ConnectionStrings__…`, `Auth__…`) به‌جای `ConfigureAppConfiguration` |
+| دو کارخانه‌ی موازی، یک متغیر محیطی | تست‌ها روی یک دیتابیس می‌نویسند | یک Collection با یک `ICollectionFixture<ApiFactory>` |
+| کد کالای معتبر در کاتالوگ، نامعتبر در سفارش | افزودن قلم به سبد ۴۰۰ می‌دهد | قاعده‌ی «قالب کد» در سفارش سخت‌گیرانه است؛ در تست، `ABK-####` بساز |
 
 ---
 

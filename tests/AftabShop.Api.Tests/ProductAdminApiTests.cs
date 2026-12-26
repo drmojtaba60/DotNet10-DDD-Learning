@@ -20,7 +20,8 @@ namespace AftabShop.Api.Tests;
 /// ۲) جریان کامل مدیریت: ثبت → ویرایش → شارژ انبار → خروج از فروش → بازگشت.
 /// ۳) شکل خطاها: ProblemDetails با کد ماشین‌خوان (RFC 9457) — همان قرارداد مراحل قبل.
 /// </summary>
-public class ProductAdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
+[Collection(ApiCollection.Name)]
+public class ProductAdminApiTests(ApiFactory factory)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 

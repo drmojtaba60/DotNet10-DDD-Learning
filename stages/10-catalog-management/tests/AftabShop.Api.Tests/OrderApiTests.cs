@@ -10,12 +10,15 @@ namespace AftabShop.Api.Tests;
 /// تست‌های یکپارچه‌ی API: از HTTP تا دیتابیس و برگشت.
 /// این تست‌ها «قرارداد سیستم» را قفل می‌کنند: کدهای وضعیت، شکل ProblemDetails و جریان کامل سفارش.
 /// </summary>
-public class OrderApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
+[Collection(ApiCollection.Name)]
+public class OrderApiTests(ApiFactory factory)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() },
     };
+
+    private static int _skuSequence = 8000;
 
     private static readonly Guid SampleProduct = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
@@ -108,22 +111,39 @@ public class OrderApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task قیمت_از_کاتالوگ_خوانده_می_شود_و_موجودی_پس_از_ثبت_سفارش_کم_می_شود()
     {
         var client = factory.CreateClient();
-
-        // موجودی را با پایانه‌ی مدیریتی به سطح مشخص می‌رسانیم تا این تست به ترتیب اجرای
-        // تست‌های دیگر (که موجودی را مصرف می‌کنند) وابسته نباشد — درس مرحله ۱۰: تست باید ایزوله باشد.
         var admin = await ApiTestAuth.CreateAdminClientAsync(factory);
-        var restock = await admin.PostAsJsonAsync($"/api/products/{SampleProduct}/restock", new { quantity = 5 });
-        Assert.Equal(HttpStatusCode.OK, restock.StatusCode);
 
-        var stockBefore = await GetStockAsync(client, SampleProduct);
+        // کالای اختصاصی همین تست (مرحله ۱۰): هیچ تست دیگری موجودی آن را مصرف نمی‌کند،
+        // پس نتیجه به ترتیب اجرا وابسته نیست — همان درسِ «تست ایزوله».
+        // قالب کد کالا در دامنه‌ی سفارش سخت‌گیرانه است (ABK-####)؛ ACL همین‌جا تفاوت دو BC را لو می‌دهد.
+        var sku = $"ABK-{Interlocked.Increment(ref _skuSequence)}";
+        var created = await admin.PostAsJsonAsync("/api/products", new
+        {
+            sku,
+            title = "کتاب تست موجودی",
+            // قیمت باید بالای حداقل مبلغ سفارش باشد (قاعده‌ی مرحله ۰۲)؛ پس مثل کالای نمونه‌ی دوره است.
+            priceAmount = 450_000m,
+            currencyCode = "IRR",
+            initialStock = 10,
+        });
+        Assert.True(created.StatusCode == HttpStatusCode.Created,
+            $"ثبت کالا ({sku}) شکست خورد: {(int)created.StatusCode} — {await created.Content.ReadAsStringAsync()}");
+
+        var productId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("productId").GetGuid();
+        Assert.Equal(10, await GetStockAsync(client, productId));
+
         var orderId = await CreateOrderAsync(client);
-        await client.PostAsJsonAsync($"/api/orders/{orderId}/lines", new { productId = SampleProduct, quantity = 2 });
-        await client.PostAsJsonAsync($"/api/orders/{orderId}/place", ValidAddress);
+        var addLine = await client.PostAsJsonAsync($"/api/orders/{orderId}/lines", new { productId, quantity = 2 });
+        Assert.True(addLine.IsSuccessStatusCode,
+            $"افزودن قلم سفارش شکست خورد: {(int)addLine.StatusCode} — {await addLine.Content.ReadAsStringAsync()}");
+        var place = await client.PostAsJsonAsync($"/api/orders/{orderId}/place", ValidAddress);
+        Assert.True(place.IsSuccessStatusCode,
+            $"ثبت سفارش شکست خورد: {(int)place.StatusCode} — {await place.Content.ReadAsStringAsync()}");
 
         // رزرو موجودی از مسیر «رویداد یکپارچه‌سازی + Outbox» انجام می‌شود؛ پس چند لحظه صبر می‌کنیم.
-        var stockAfter = await WaitForStockAsync(client, SampleProduct, expected: stockBefore - 2);
+        var stockAfter = await WaitForStockAsync(client, productId, expected: 8);
 
-        Assert.Equal(stockBefore - 2, stockAfter);
+        Assert.Equal(8, stockAfter);
     }
 
     private static async Task<Guid> CreateOrderAsync(HttpClient client)
@@ -146,7 +166,8 @@ public class OrderApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     private static async Task<int> WaitForStockAsync(HttpClient client, Guid productId, int expected)
     {
-        for (var attempt = 0; attempt < 30; attempt++)
+        // ۳۰ ثانیه صبر: در CI (که چند پروژه‌ی تست موازی اجرا می‌شوند) پردازشگر Outbox دیرتر می‌رسد.
+        for (var attempt = 0; attempt < 60; attempt++)
         {
             var stock = await GetStockAsync(client, productId);
             if (stock == expected)
