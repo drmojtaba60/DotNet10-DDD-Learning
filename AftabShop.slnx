@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/AftabShop.Application/AftabShop.Application.csproj" />
     <Project Path="src/AftabShop.Domain/AftabShop.Domain.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/AftabShop.Application.Tests/AftabShop.Application.Tests.csproj" />
     <Project Path="tests/AftabShop.Domain.Tests/AftabShop.Domain.Tests.csproj" />
   </Folder>
 </Solution>

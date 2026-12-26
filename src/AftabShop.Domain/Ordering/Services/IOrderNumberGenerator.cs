@@ -5,10 +5,11 @@ namespace AftabShop.Domain.Ordering.Services;
 /// <summary>
 /// پورت «تولید شماره‌ی سفارش».
 /// تولید شماره‌ی یکتا به وضعیت بیرونی (شمارنده‌ی روزانه در دیتابیس) نیاز دارد،
-/// پس یک «سرویس دامنه» است: مفهومی از دامنه، اما بدون وضعیتِ درون Aggregate.
-/// قرارداد در دامنه تعریف می‌شود؛ پیاده‌سازی در لایه‌ی زیرساخت (مرحله ۰۴).
+/// پس یک «سرویس دامنه» با پیاده‌سازی در زیرساخت است.
+/// تصحیح مهم در این مرحله: امضا async شد، چون پیاده‌سازی واقعی به دیتابیس نگاه می‌کند؛
+/// پورت باید «قید واقعیت» را بپذیرد، نه اینکه پیاده‌سازی مجبور شود با <c>.Result</c> دور بزند.
 /// </summary>
 public interface IOrderNumberGenerator
 {
-    OrderNumber Next(DateOnly date);
+    Task<OrderNumber> NextAsync(DateOnly today, CancellationToken cancellationToken = default);
 }
