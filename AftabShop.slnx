@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/AftabShop.Api/AftabShop.Api.csproj" />
     <Project Path="src/AftabShop.Application/AftabShop.Application.csproj" />
     <Project Path="src/AftabShop.Domain/AftabShop.Domain.csproj" />
     <Project Path="src/AftabShop.Infrastructure/AftabShop.Infrastructure.csproj" />
