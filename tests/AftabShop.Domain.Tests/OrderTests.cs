@@ -87,7 +87,7 @@ public class OrderTests
     public void ثبت_سفارش_معتبر_وضعیت_و_رویداد_را_تغییر_می‌دهد()
     {
         var order = OrderTestData.DraftOrder();
-        order.AddLine(OrderTestData.Product(), OrderTestData.Toman(100_000), Quantity.Create(2), OrderTestData.Now);
+        order.AddLine(OrderTestData.Product(), OrderTestData.Toman(150_000), Quantity.Create(2), OrderTestData.Now);
         order.SetShippingAddress(OrderTestData.ValidAddress());
 
         order.Place(OrderTestData.Now);
@@ -168,7 +168,7 @@ public class OrderTests
     private static Order PlacedOrder()
     {
         var order = OrderTestData.DraftOrder();
-        order.AddLine(OrderTestData.Product(), OrderTestData.Toman(200_000), Quantity.Create(1), OrderTestData.Now);
+        order.AddLine(OrderTestData.Product(), OrderTestData.Toman(400_000), Quantity.Create(1), OrderTestData.Now);
         order.SetShippingAddress(OrderTestData.ValidAddress());
         order.Place(OrderTestData.Now);
         return order;

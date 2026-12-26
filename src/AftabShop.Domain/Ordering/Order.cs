@@ -1,6 +1,7 @@
 using AftabShop.Domain.BuildingBlocks;
 using AftabShop.Domain.Exceptions;
 using AftabShop.Domain.Ordering.Events;
+using AftabShop.Domain.Ordering.Rules;
 using AftabShop.Domain.Ordering.ValueObjects;
 
 namespace AftabShop.Domain.Ordering;
@@ -24,7 +25,7 @@ public sealed class Order : AggregateRoot<OrderId>
     private readonly List<OrderLine> _lines = [];
 
     /// <summary>سازنده‌ی خالی موردنیاز ORM؛ private است تا هیچ‌کس از بیرون نتواند Aggregate بی‌قاعده بسازد.</summary>
-    private Order() : base(default) { }
+    private Order() : base(default) => Discount = Money.Zero(Currency.IRR);
 
     private Order(OrderId id, OrderNumber number, CustomerId customerId, Currency currency, DateTimeOffset createdAt)
         : base(id)
@@ -34,6 +35,7 @@ public sealed class Order : AggregateRoot<OrderId>
         Currency = currency;
         Status = OrderStatus.Draft;
         CreatedAt = createdAt;
+        Discount = Money.Zero(currency);
     }
 
     /// <summary>شماره‌ی قابل‌خوان سفارش.</summary>
@@ -56,6 +58,13 @@ public sealed class Order : AggregateRoot<OrderId>
 
     public DateTimeOffset? PlacedAt { get; private set; }
 
+    /// <summary>
+    /// تخفیف اعمال‌شده روی سفارش. چرا «مبلغ» و نه «درصد»؟
+    /// چون درصد یک «ورودی محاسبه» است و مبلغ، «نتیجه‌ی نهایی»؛ ذخیره‌ی نتیجه باعث می‌شود
+    /// تغییر بعدی سیاست‌های تخفیف، سفارش‌های ثبت‌شده‌ی گذشته را دستکاری نکند.
+    /// </summary>
+    public Money Discount { get; private set; }
+
     /// <summary>اقلام سفارش فقط خواندنی؛ کسی نمی‌تواند از بیرون به لیست اضافه/حذف کند.</summary>
     public IReadOnlyList<OrderLine> Lines => _lines;
 
@@ -63,6 +72,9 @@ public sealed class Order : AggregateRoot<OrderId>
     public Money Total => _lines.Count == 0
         ? Money.Zero(Currency)
         : _lines.Select(line => line.LineTotal).Aggregate((left, right) => left + right);
+
+    /// <summary>مبلغ قابل پرداخت = جمع اقلام − تخفیف. همیشه نامنفی است چون تخفیف اعتبارسنجی می‌شود.</summary>
+    public Money PayableTotal => Total - Discount;
 
     /// <summary>تعداد کل اقلام (تعداد فیزیکی کالاها، نه تعداد سطرها).</summary>
     public int TotalItems => _lines.Sum(line => line.Quantity.Value);
@@ -137,24 +149,44 @@ public sealed class Order : AggregateRoot<OrderId>
     }
 
     /// <summary>
-    /// نهایی‌کردن سفارش. سه قانون کسب‌وکار در یک نقطه متمرکز شده‌اند؛
-    /// همین تمرکز، «دامنه‌ی غنی» است: قواعد در سرویس یا کنترلر پخش نمی‌شوند.
+    /// اعمال تخفیف. Aggregate تضمین می‌کند تخفیف هرگز از جمع اقلام بیشتر نشود،
+    /// حتی اگر لایه‌ی بالاتر عدد اشتباهی محاسبه کرده باشد («دفاع در عمق»).
+    /// </summary>
+    public void ApplyDiscount(Money discount, DateTimeOffset now)
+    {
+        EnsureStatusIs(OrderStatus.Draft, "تخفیف فقط روی سفارش پیش‌نویس قابل اعمال است.");
+
+        if (discount.Currency != Currency)
+            throw new BusinessRuleViolationException(
+                "order.currency_mismatch",
+                $"تخفیف باید به {Currency.Symbol} باشد، اما {discount.Currency.Symbol} دریافت شد.");
+
+        if (discount > Total)
+            throw new BusinessRuleViolationException("order.discount_exceeds_total", "تخفیف نمی‌تواند از مبلغ سفارش بیشتر باشد.");
+
+        if (discount == Discount)
+            return; // تغییر واقعی رخ نداده است؛ رویداد تکراری منتشر نمی‌کنیم
+
+        Discount = discount;
+        Raise(new OrderDiscountAppliedDomainEvent(Id, discount, PayableTotal, now));
+    }
+
+    /// <summary>
+    /// نهایی‌کردن سفارش.
+    /// تفاوت مهم با مرحله ۰۱: قواعد دیگر «کد if پشت سر هم» نیستند، بلکه مجموعه‌ای از
+    /// <see cref="BusinessRule{T}"/>های نام‌دار و قابل ترکیب‌اند. افزودن قانون جدید = افزودن یک کلاس،
+    /// بدون تغییر این متد (اصل Open/Closed).
     /// </summary>
     public void Place(DateTimeOffset now)
     {
-        EnsureStatusIs(OrderStatus.Draft, "تنها سفارش پیش‌نویس قابل ثبت است.");
-
-        if (_lines.Count == 0)
-            throw new BusinessRuleViolationException("order.empty", "سفارش بدون کالا قابل ثبت نیست.");
-
-        if (ShippingAddress is null)
-            throw new BusinessRuleViolationException("order.address_required", "پیش از ثبت سفارش، آدرس تحویل الزامی است.");
+        foreach (var rule in OrderPlacementRules.All)
+            rule.Ensure(this);
 
         Status = OrderStatus.Placed;
         PlacedAt = now;
 
         var items = _lines.Select(line => (line.Product.ProductId, line.Quantity.Value)).ToArray();
-        Raise(new OrderPlacedDomainEvent(Id, CustomerId, Total, items, now));
+        Raise(new OrderPlacedDomainEvent(Id, CustomerId, PayableTotal, items, now));
     }
 
     /// <summary>تأیید سفارش توسط فروشگاه.</summary>
