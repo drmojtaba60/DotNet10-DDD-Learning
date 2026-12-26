@@ -53,6 +53,9 @@ dotnet run --project src/AftabShop.Api   # از مرحله ۰۵ به بعد
 هر مرحله در `stages/NN-<name>/` قرار دارد و دو مستند دارد:
 `docs/NN-<name>.md` (متنی) و `docs/html/NN-<name>.html` (مرجع HTML مستقل و آفلاین).
 
+> 📦 **مخزن GitHub:** [drmojtaba60/DotNet10-DDD-Learning](https://github.com/drmojtaba60/DotNet10-DDD-Learning)
+> — شاخه‌ی `master` · تگ‌های `stage-01`…`stage-09` (هر تگ = یک مرحله‌ی کامل) · ۱۰۵ تست سبز روی کلون تازه.
+
 > 🌐 **مرجع HTML دوره:** [`docs/html/index.html`](docs/html/index.html) — نُه سند مستقل + یک صفحه‌ی فهرست.
 > هر سند شامل **کلیات، کلیدواژه‌ها، قوانین و قواعد کامل DDD (۲۵ قانون با شناسه)، توضیحات فنی با کد، نقشه‌ی فایل‌ها، چک‌لیست و مراجع** است؛
 > بدون CDN و فونت خارجی، تم روشن/تاریک، قابل چاپ و PDF. ساخت مجدد: `python3 docs/html/build.py`.
