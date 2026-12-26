@@ -1,3 +1,5 @@
+using AftabShop.Application.Cqrs;
+
 namespace AftabShop.Application.Ordering.Orders.PlaceOrder;
 
 /// <summary>
@@ -12,6 +14,6 @@ public sealed record PlaceOrderCommand(
     string Street,
     string PostalCode,
     string ReceiverName,
-    string PhoneNumber);
+    string PhoneNumber) : ICommand<Common.Result<PlaceOrderResult>>;
 
 public sealed record PlaceOrderResult(Guid OrderId, string Number, string Status, decimal PayableTotal);

@@ -3,6 +3,7 @@ using AftabShop.Domain.Ordering;
 using AftabShop.Domain.Ordering.Services;
 using AftabShop.Infrastructure.Events;
 using AftabShop.Infrastructure.Persistence;
+using AftabShop.Infrastructure.Persistence.ReadModels;
 using AftabShop.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IOrderNumberGenerator, EfOrderNumberGenerator>();
         services.AddScoped<IProductPriceProvider, EfProductPriceProvider>();
+        services.AddScoped<AftabShop.Application.Ordering.ReadModels.IOrderReadModel, EfOrderReadModel>();
 
         // انتشار رویداد درون‌پروسه‌ای: بی‌حالت است، پس Singleton کافی و ارزان‌تر است.
         services.AddSingleton<IDomainEventPublisher, InProcessDomainEventPublisher>();

@@ -1,4 +1,5 @@
 using AftabShop.Application.Abstractions;
+using AftabShop.Application.Cqrs;
 using AftabShop.Application.Common;
 using AftabShop.Domain.Ordering;
 using AftabShop.Domain.Ordering.Policies;
@@ -12,6 +13,7 @@ public sealed class PlaceOrderHandler(
     IDiscountPolicy discountPolicy,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
+: ICommandHandler<PlaceOrderCommand, Result<PlaceOrderResult>>
 {
     public Task<Result<PlaceOrderResult>> HandleAsync(PlaceOrderCommand command, CancellationToken cancellationToken = default)
         => DomainErrorMapper.TryAsync(async () =>

@@ -1,13 +1,7 @@
+using System.Reflection;
 using AftabShop.Api.Endpoints;
 using AftabShop.Api.Http;
-using AftabShop.Application.Ordering.Orders.AddOrderLine;
-using AftabShop.Application.Ordering.Orders.CancelOrder;
-using AftabShop.Application.Ordering.Orders.ChangeOrderLineQuantity;
-using AftabShop.Application.Ordering.Orders.CreateOrder;
-using AftabShop.Application.Ordering.Orders.Lifecycle;
-using AftabShop.Application.Ordering.Orders.PlaceOrder;
-using AftabShop.Application.Ordering.Orders.Queries;
-using AftabShop.Application.Ordering.Orders.RemoveOrderLine;
+using AftabShop.Application.Cqrs;
 using AftabShop.Domain.Ordering.Policies;
 using AftabShop.Infrastructure.DependencyInjection;
 using AftabShop.Infrastructure.Persistence;
@@ -21,20 +15,24 @@ var connectionString = builder.Configuration.GetConnectionString("AftabShop") ??
 // ۱) زیرساخت: پورت‌ها به پیاده‌سازی‌های EF Core وصل می‌شوند
 builder.Services.AddInfrastructure(connectionString);
 
-// ۲) «ریشه‌ی ترکیب» (Composition Root) لایه‌ی اپلیکیشن.
-//    ثبت صریح و دستی، به‌جای اسکن انعکاسی: خوانا، قابل جست‌وجو و بدون جادو.
-//    (در مرحله ۰۶ این ثبت‌ها با یک Dispatcher و اسکن خودکار جایگزین می‌شوند.)
-builder.Services.AddScoped<CreateOrderHandler>();
-builder.Services.AddScoped<AddOrderLineHandler>();
-builder.Services.AddScoped<ChangeOrderLineQuantityHandler>();
-builder.Services.AddScoped<RemoveOrderLineHandler>();
-builder.Services.AddScoped<PlaceOrderHandler>();
-builder.Services.AddScoped<CancelOrderHandler>();
-builder.Services.AddScoped<ConfirmOrderHandler>();
-builder.Services.AddScoped<ShipOrderHandler>();
-builder.Services.AddScoped<DeliverOrderHandler>();
-builder.Services.AddScoped<GetOrderHandler>();
-builder.Services.AddScoped<GetCustomerOrdersHandler>();
+// ۲) CQRS: ثبت خودکار هندلرها و اعتبارسنج‌ها با اسکن اسمبلی لایه‌ی اپلیکیشن.
+//    چرا اسکن؟ چون با رشد پروژه، فراموش‌کردن یک «AddScoped» روزی به خطای زمان اجرا تبدیل می‌شود.
+//    هزینه‌اش یک بار اجرای Reflection در شروع برنامه است.
+var applicationAssembly = typeof(ISender).Assembly;
+
+foreach (var type in applicationAssembly.GetTypes().Where(IsConcrete))
+{
+    // هر هندلر با «واسط پایه» ثبت می‌شود (نه با نوع کلاس)، چون Sender همین واسط را جست‌وجو می‌کند.
+    // این نکته‌ی ریز، منبع خطای رایجِ «هیچ هندلری برای X ثبت نشده است» است.
+    foreach (var serviceType in type.GetInterfaces().Where(IsApplicationService))
+        builder.Services.AddScoped(serviceType, type);
+}
+
+builder.Services.AddScoped<ISender, Sender>();
+
+// ترتیب ثبت = ترتیب لایه‌ها از بیرون به درون: لاگ → اعتبارسنجی → هندلر
+builder.Services.AddScoped(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
+builder.Services.AddScoped(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
 // ۳) سیاست تخفیف از تنظیمات خوانده می‌شود: تغییر سیاست بدون کامپایل مجدد.
 var discountPercent = builder.Configuration.GetValue("Pricing:DiscountPercent", 10);
@@ -68,7 +66,6 @@ app.MapGet("/health", () => TypedResults.Ok(new { status = "ok", at = DateTimeOf
     .WithSummary("بررسی سلامت سرویس");
 
 // ۶) ثبت خودکار پایانه‌ها: هر کلاس IEndpoint خودش را ثبت می‌کند.
-//    مزیت: افزودن قابلیت جدید، Program.cs را تغییر نمی‌دهد.
 foreach (var endpointType in typeof(Program).Assembly.GetTypes()
              .Where(type => typeof(IEndpoint).IsAssignableFrom(type) && type is { IsAbstract: false, IsInterface: false }))
 {
@@ -76,6 +73,14 @@ foreach (var endpointType in typeof(Program).Assembly.GetTypes()
 }
 
 app.Run();
+
+static bool IsConcrete(Type type)
+    => type is { IsClass: true, IsAbstract: false } && !type.IsGenericTypeDefinition;
+
+static bool IsApplicationService(Type interfaceType)
+    => interfaceType.IsGenericType
+       && interfaceType.GetGenericTypeDefinition() is var open
+       && (open == typeof(IRequestHandler<,>) || open == typeof(IRequestValidator<>));
 
 /// <summary>نشانگر عمومی Program برای تست‌های یکپارچه‌ی WebApplicationFactory (مرحله ۰۹).</summary>
 public partial class Program;

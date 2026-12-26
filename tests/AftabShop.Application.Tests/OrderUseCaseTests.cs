@@ -30,9 +30,13 @@ public class OrderUseCaseTests
     private readonly FakeOrderNumberGenerator _numbers = new();
     private readonly FixedTimeProvider _clock = new(Now);
     private readonly IDiscountPolicy _discountPolicy = new PercentageDiscountPolicy(10);
+    private readonly FakeOrderReadModel _readModel;
 
     public OrderUseCaseTests()
-        => _products.Add(ProductId, "ABK-1024", "کتاب طراحی دامنه", 400_000m);
+    {
+        _products.Add(ProductId, "ABK-1024", "کتاب طراحی دامنه", 400_000m);
+        _readModel = new FakeOrderReadModel(_repository);
+    }
 
     private CreateOrderHandler CreateOrderHandler()
         => new(_repository, _numbers, _unitOfWork, _clock);
@@ -152,7 +156,7 @@ public class OrderUseCaseTests
         Assert.True((await new ShipOrderHandler(_repository, _unitOfWork).HandleAsync(new ShipOrderCommand(orderId))).IsSuccess);
         Assert.True((await new DeliverOrderHandler(_repository, _unitOfWork).HandleAsync(new DeliverOrderCommand(orderId))).IsSuccess);
 
-        var dto = await new GetOrderHandler(_repository).HandleAsync(new GetOrderQuery(orderId));
+        var dto = await new GetOrderHandler(_readModel).HandleAsync(new GetOrderQuery(orderId));
         Assert.Equal("Delivered", dto.Value.Status);
     }
 
@@ -174,7 +178,7 @@ public class OrderUseCaseTests
 
         var cancel = await new CancelOrderHandler(_repository, _unitOfWork, _clock)
             .HandleAsync(new CancelOrderCommand(orderId, "انصراف مشتری"));
-        var dto = await new GetOrderHandler(_repository).HandleAsync(new GetOrderQuery(orderId));
+        var dto = await new GetOrderHandler(_readModel).HandleAsync(new GetOrderQuery(orderId));
 
         Assert.True(cancel.IsSuccess);
         Assert.Equal("Cancelled", dto.Value.Status);
@@ -195,7 +199,7 @@ public class OrderUseCaseTests
             .HandleAsync(new RemoveOrderLineCommand(orderId, ProductId));
         Assert.True(removed.IsSuccess);
 
-        var dto = await new GetOrderHandler(_repository).HandleAsync(new GetOrderQuery(orderId));
+        var dto = await new GetOrderHandler(_readModel).HandleAsync(new GetOrderQuery(orderId));
         Assert.Empty(dto.Value.Lines);
         Assert.Equal(0m, dto.Value.Total);
     }
@@ -207,7 +211,7 @@ public class OrderUseCaseTests
         await CreateOrderHandler().HandleAsync(new CreateOrderCommand(customerId, "IRR"));
         await CreateOrderHandler().HandleAsync(new CreateOrderCommand(Guid.NewGuid(), "IRR"));
 
-        var result = await new GetCustomerOrdersHandler(_repository)
+        var result = await new GetCustomerOrdersHandler(_readModel)
             .HandleAsync(new GetCustomerOrdersQuery(customerId));
 
         Assert.Single(result.Value);

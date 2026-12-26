@@ -1,4 +1,5 @@
 using AftabShop.Application.Abstractions;
+using AftabShop.Application.Cqrs;
 using AftabShop.Application.Common;
 using AftabShop.Domain.Ordering;
 using AftabShop.Domain.Ordering.Services;
@@ -20,6 +21,7 @@ public sealed class CreateOrderHandler(
     IOrderNumberGenerator numberGenerator,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
+: ICommandHandler<CreateOrderCommand, Result<CreateOrderResult>>
 {
     public Task<Result<CreateOrderResult>> HandleAsync(CreateOrderCommand command, CancellationToken cancellationToken = default)
         => DomainErrorMapper.TryAsync(async () =>

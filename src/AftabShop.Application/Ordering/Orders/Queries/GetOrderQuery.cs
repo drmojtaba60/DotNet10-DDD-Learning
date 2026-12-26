@@ -1,38 +1,54 @@
 using AftabShop.Application.Common;
-using AftabShop.Domain.Ordering;
-using AftabShop.Domain.Ordering.ValueObjects;
+using AftabShop.Application.Cqrs;
+using AftabShop.Application.Ordering.ReadModels;
 
 namespace AftabShop.Application.Ordering.Orders.Queries;
 
-public sealed record GetOrderQuery(Guid OrderId);
+public sealed record GetOrderQuery(Guid OrderId) : IQuery<Result<OrderDetailsView>>;
 
-public sealed record GetCustomerOrdersQuery(Guid CustomerId);
+public sealed record GetCustomerOrdersQuery(Guid CustomerId) : IQuery<Result<IReadOnlyList<OrderSummaryView>>>;
+
+public sealed record ListRecentOrdersQuery(int Take = 20) : IQuery<Result<IReadOnlyList<OrderSummaryView>>>;
 
 /// <summary>
-/// سمت «خواندن» (Query). در این مرحله هم از Repository استفاده می‌کند،
-/// اما توجه کنید که DTO می‌سازیم و Aggregate را بیرون نمی‌دهیم.
-/// در مرحله ۰۶ (CQRS) این کلاس به یک کوئری مستقیم و بهینه روی دیتابیس تبدیل می‌شود
-/// تا مسیر خواندن، باری روی مدل دامنه تحمیل نکند.
+/// هندلر پرس‌وجو: برخلاف مرحله ۰۳، **هیچ Aggregate ای بارگذاری نمی‌شود**.
+/// این تفکیک، بزرگ‌ترین سود عملی CQRS است: گزارش‌ها و صفحه‌های فهرست،
+/// مدل دامنه و تراکنش‌های نوشتن را کند نمی‌کنند.
 /// </summary>
-public sealed class GetOrderHandler(IOrderRepository repository)
+public sealed class GetOrderHandler(IOrderReadModel readModel) : IQueryHandler<GetOrderQuery, Result<OrderDetailsView>>
 {
-    public Task<Result<OrderDto>> HandleAsync(GetOrderQuery query, CancellationToken cancellationToken = default)
+    public async Task<Result<OrderDetailsView>> HandleAsync(GetOrderQuery query, CancellationToken cancellationToken = default)
+    {
+        var view = await readModel.FindAsync(query.OrderId, cancellationToken);
+
+        return view is null
+            ? Result.Failure<OrderDetailsView>(OrderErrors.NotFound(query.OrderId))
+            : Result.Success(view);
+    }
+}
+
+public sealed class GetCustomerOrdersHandler(IOrderReadModel readModel)
+    : IQueryHandler<GetCustomerOrdersQuery, Result<IReadOnlyList<OrderSummaryView>>>
+{
+    public Task<Result<IReadOnlyList<OrderSummaryView>>> HandleAsync(
+        GetCustomerOrdersQuery query,
+        CancellationToken cancellationToken = default)
         => DomainErrorMapper.TryAsync(async () =>
         {
-            var order = await repository.FindAsync(OrderId.From(query.OrderId), cancellationToken);
-            return order is null
-                ? Result.Failure<OrderDto>(OrderErrors.NotFound(query.OrderId))
-                : Result.Success(OrderDto.FromDomain(order));
+            var orders = await readModel.ListByCustomerAsync(query.CustomerId, cancellationToken);
+            return Result.Success(orders);
         });
 }
 
-public sealed class GetCustomerOrdersHandler(IOrderRepository repository)
+public sealed class ListRecentOrdersHandler(IOrderReadModel readModel)
+    : IQueryHandler<ListRecentOrdersQuery, Result<IReadOnlyList<OrderSummaryView>>>
 {
-    public Task<Result<IReadOnlyList<OrderDto>>> HandleAsync(GetCustomerOrdersQuery query, CancellationToken cancellationToken = default)
+    public Task<Result<IReadOnlyList<OrderSummaryView>>> HandleAsync(
+        ListRecentOrdersQuery query,
+        CancellationToken cancellationToken = default)
         => DomainErrorMapper.TryAsync(async () =>
         {
-            var orders = await repository.ListByCustomerAsync(CustomerId.From(query.CustomerId), cancellationToken);
-            IReadOnlyList<OrderDto> result = orders.Select(OrderDto.FromDomain).ToList();
-            return Result.Success(result);
+            var orders = await readModel.ListRecentAsync(Math.Clamp(query.Take, 1, 100), cancellationToken);
+            return Result.Success(orders);
         });
 }

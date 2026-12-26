@@ -1,4 +1,5 @@
 using AftabShop.Application.Abstractions;
+using AftabShop.Application.Cqrs;
 using AftabShop.Application.Common;
 using AftabShop.Domain.Ordering;
 using AftabShop.Domain.Ordering.ValueObjects;
@@ -6,6 +7,7 @@ using AftabShop.Domain.Ordering.ValueObjects;
 namespace AftabShop.Application.Ordering.Orders.CancelOrder;
 
 public sealed class CancelOrderHandler(IOrderRepository repository, IUnitOfWork unitOfWork, TimeProvider clock)
+: ICommandHandler<CancelOrderCommand, Result>
 {
     public Task<Result> HandleAsync(CancelOrderCommand command, CancellationToken cancellationToken = default)
         => DomainErrorMapper.TryAsync(async () =>

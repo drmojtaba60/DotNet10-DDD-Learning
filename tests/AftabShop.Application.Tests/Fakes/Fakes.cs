@@ -1,4 +1,5 @@
 using AftabShop.Application.Abstractions;
+using AftabShop.Application.Ordering.ReadModels;
 using AftabShop.Domain.Ordering;
 using AftabShop.Domain.Ordering.Services;
 using AftabShop.Domain.Ordering.ValueObjects;
@@ -76,4 +77,70 @@ internal sealed class FakeOrderNumberGenerator : IOrderNumberGenerator
 internal sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
 {
     public override DateTimeOffset GetUtcNow() => utcNow;
+}
+
+/// <summary>
+/// پیاده‌سازی جعلی «سمت خواندن» روی همان داده‌ی Repository.
+/// در تست، این کار کاملاً پذیرفتنی است؛ اما در کد واقعی، Read Model از دیتابیس تغذیه می‌شود
+/// و Aggregate را بارگذاری نمی‌کند (نگاه کنید به EfOrderReadModel).
+/// </summary>
+internal sealed class FakeOrderReadModel(FakeOrderRepository repository) : IOrderReadModel
+{
+    public async Task<OrderDetailsView?> FindAsync(Guid orderId, CancellationToken cancellationToken = default)
+    {
+        var order = await repository.FindAsync(OrderId.From(orderId), cancellationToken);
+        return order is null ? null : ToDetails(order);
+    }
+
+    public async Task<IReadOnlyList<OrderSummaryView>> ListByCustomerAsync(Guid customerId, CancellationToken cancellationToken = default)
+    {
+        var orders = await repository.ListByCustomerAsync(CustomerId.From(customerId), cancellationToken);
+        return orders.Select(ToSummary).ToList();
+    }
+
+    public async Task<IReadOnlyList<OrderSummaryView>> ListRecentAsync(int take, CancellationToken cancellationToken = default)
+    {
+        var orders = await repository.ListByCustomerAsync(CustomerId.New(), cancellationToken);
+        return orders.Take(take).Select(ToSummary).ToList();
+    }
+
+    private static OrderSummaryView ToSummary(Order order) => new(
+        order.Id.Value,
+        order.Number.Value,
+        order.Status.ToString(),
+        order.PayableTotal.Amount,
+        order.TotalItems,
+        order.CreatedAt);
+
+    private static OrderDetailsView ToDetails(Order order) => new(
+        order.Id.Value,
+        order.Number.Value,
+        order.CustomerId.Value,
+        order.Currency.Code,
+        order.Status.ToString(),
+        order.Total.Amount,
+        order.Discount.Amount,
+        order.PayableTotal.Amount,
+        order.TotalItems,
+        order.CreatedAt,
+        order.PlacedAt,
+        order.CancellationReason,
+        order.ShippingAddress is null
+            ? null
+            : new AddressView(
+                order.ShippingAddress.Province,
+                order.ShippingAddress.City,
+                order.ShippingAddress.Street,
+                order.ShippingAddress.PostalCode,
+                order.ShippingAddress.ReceiverName,
+                order.ShippingAddress.PhoneNumber),
+        order.Lines
+            .Select(line => new OrderLineView(
+                line.Product.ProductId,
+                line.Product.Sku.Value,
+                line.Product.Name,
+                line.UnitPrice.Amount,
+                line.Quantity.Value,
+                line.LineTotal.Amount))
+            .ToList());
 }

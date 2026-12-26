@@ -1,5 +1,6 @@
 using AftabShop.Application.Abstractions;
 using AftabShop.Application.Common;
+using AftabShop.Application.Cqrs;
 using AftabShop.Domain.Ordering;
 using AftabShop.Domain.Ordering.ValueObjects;
 
@@ -11,25 +12,28 @@ namespace AftabShop.Application.Ordering.Orders.Lifecycle;
 /// چون هر گذار «قاعده‌ی خودش» و «مجوز خودش» را دارد؛ یک Command عمومی، دامنه را به یک
 /// «setter وضعیت» تنزل می‌دهد و قواعد را از بین می‌برد (نشانه‌ی مدل آنمیک).
 /// </summary>
-public sealed record ConfirmOrderCommand(Guid OrderId);
+public sealed record ConfirmOrderCommand(Guid OrderId) : ICommand<Result>;
 
-public sealed record ShipOrderCommand(Guid OrderId);
+public sealed record ShipOrderCommand(Guid OrderId) : ICommand<Result>;
 
-public sealed record DeliverOrderCommand(Guid OrderId);
+public sealed record DeliverOrderCommand(Guid OrderId) : ICommand<Result>;
 
 public sealed class ConfirmOrderHandler(IOrderRepository repository, IUnitOfWork unitOfWork)
+    : ICommandHandler<ConfirmOrderCommand, Result>
 {
     public Task<Result> HandleAsync(ConfirmOrderCommand command, CancellationToken cancellationToken = default)
         => OrderTransition.ExecuteAsync(repository, unitOfWork, OrderId.From(command.OrderId), static order => order.Confirm(), cancellationToken);
 }
 
 public sealed class ShipOrderHandler(IOrderRepository repository, IUnitOfWork unitOfWork)
+    : ICommandHandler<ShipOrderCommand, Result>
 {
     public Task<Result> HandleAsync(ShipOrderCommand command, CancellationToken cancellationToken = default)
         => OrderTransition.ExecuteAsync(repository, unitOfWork, OrderId.From(command.OrderId), static order => order.Ship(), cancellationToken);
 }
 
 public sealed class DeliverOrderHandler(IOrderRepository repository, IUnitOfWork unitOfWork)
+    : ICommandHandler<DeliverOrderCommand, Result>
 {
     public Task<Result> HandleAsync(DeliverOrderCommand command, CancellationToken cancellationToken = default)
         => OrderTransition.ExecuteAsync(repository, unitOfWork, OrderId.From(command.OrderId), static order => order.Deliver(), cancellationToken);
