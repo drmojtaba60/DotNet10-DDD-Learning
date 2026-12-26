@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+
+      - name: نصب .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore AftabShop.slnx
+
+      - name: Build (با هشدار به‌عنوان خطا)
+        run: dotnet build AftabShop.slnx -c Release --no-restore /p:TreatWarningsAsErrors=true
+
+      - name: تست‌ها (دامنه + اپلیکیشن + زیرساخت + کاتالوگ + معماری + API)
+        run: dotnet test AftabShop.slnx -c Release --no-build --logger "console;verbosity=normal"
+
+      - name: بررسی هم‌خوانی مهاجرت‌ها با مدل
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.*
+          dotnet ef migrations has-pending-model-changes -p src/AftabShop.Infrastructure
+          dotnet ef migrations has-pending-model-changes -p src/AftabShop.Catalog
+
+      - name: ساخت تصویر Docker
+        run: docker build -t aftabshop-api:ci .
