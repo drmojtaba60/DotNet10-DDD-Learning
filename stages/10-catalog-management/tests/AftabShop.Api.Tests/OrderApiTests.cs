@@ -117,7 +117,7 @@ public class OrderApiTests(ApiFactory factory)
         // پس نتیجه به ترتیب اجرا وابسته نیست — همان درسِ «تست ایزوله».
         // قالب کد کالا در دامنه‌ی سفارش سخت‌گیرانه است (ABK-####)؛ ACL همین‌جا تفاوت دو BC را لو می‌دهد.
         var sku = $"ABK-{Interlocked.Increment(ref _skuSequence)}";
-        var created = await admin.PostAsJsonAsync("/api/products", new
+        var created = await admin.PostAsJsonAsync("/api/admin/products", new
         {
             sku,
             title = "کتاب تست موجودی",

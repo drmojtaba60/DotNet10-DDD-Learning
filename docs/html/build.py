@@ -2969,11 +2969,12 @@ builder.Services.AddAuthorization(options =>
 app.UseAuthentication();   // اول شناخت هویت
 app.UseAuthorization();    // بعد تصمیم مجوز"""
 
-S10_ENDPOINTS = """var management = app.MapGroup("/api/products")
+S10_ENDPOINTS = """// ProductAdminEndpoints.cs — همه‌ی نوشتن‌ها زیر یک مسیر جدا، با یک سیاست
+var admin = app.MapGroup("/api/admin/products")
     .WithTags("مدیریت کاتالوگ")
-    .RequireAuthorization(AdminPolicy);          // سیاست واحد: نقش Admin
+    .RequireAuthorization(AuthorizationPolicies.Admin);   // "Admin"
 
-management.MapPost("/", async (
+admin.MapPost("/", async (
         RegisterProductRequest request, ICatalogApi catalogApi, CancellationToken cancellationToken) =>
     {
         var result = await catalogApi.RegisterAsync(
@@ -2981,17 +2982,21 @@ management.MapPost("/", async (
                 request.CurrencyCode, request.InitialStock),
             cancellationToken);
 
-        return result.ToHttpResult(productId => Results.Created($"/api/products/{productId}", new { productId }));
+        return result.ToHttpResult(productId => Results.Created($"/api/admin/products/{productId}", new { productId }));
     })
     .WithName("RegisterProduct");
 
-management.MapPost("/{productId:guid}/restock", async (
+admin.MapPost("/{productId:guid}/restock", async (
         Guid productId, RestockProductRequest request, ICatalogApi catalogApi, CancellationToken cancellationToken) =>
     {
         var result = await catalogApi.RestockAsync(productId, request.Quantity, cancellationToken);
         return result.ToHttpResult(availableStock => Results.Ok(new { productId, availableStock }));
     })
-    .WithName("RestockProduct");"""
+    .WithName("RestockProduct");
+
+// CatalogEndpoints.cs — خواندن، عمومی و بدون توکن
+var catalog = app.MapGroup("/api/products").WithTags("کاتالوگ");
+catalog.MapGet("/", ...).AllowAnonymous();"""
 
 S10_TESTHOST = """foreach (var type in typeof(ICatalogUnitOfWork).Assembly.GetTypes()
              .Where(type => type is { IsClass: true, IsAbstract: false } && !type.IsGenericTypeDefinition))
@@ -3021,7 +3026,7 @@ public async Task فقط_مدیر_می_تواند_کالا_ثبت_کند(string 
 {
     var client = CreateClient(await GetTokenAsync(role));
 
-    var response = await client.PostAsJsonAsync("/api/products", NewProduct($"SEC-{Guid.NewGuid():N}"[..12]));
+    var response = await client.PostAsJsonAsync("/api/admin/products", NewProduct($"SEC-{Guid.NewGuid():N}"[..12]));
 
     Assert.Equal(expected, response.StatusCode);
 }
@@ -3031,13 +3036,13 @@ public async Task بدون_توکن_۴۰۱_و_با_توکن_منقضی_هم_۴۰
 {
     var anonymous = CreateClient(token: null);
     Assert.Equal(HttpStatusCode.Unauthorized,
-        (await anonymous.PostAsJsonAsync("/api/products", NewProduct("SEC-ANON"))).StatusCode);
+        (await anonymous.PostAsJsonAsync("/api/admin/products", NewProduct("SEC-ANON"))).StatusCode);
 
     var options = factory.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
     var expired = CreateToken(options.SigningKey, DateTime.UtcNow.AddMinutes(-10));
 
     Assert.Equal(HttpStatusCode.Unauthorized,
-        (await CreateClient(expired).PostAsJsonAsync("/api/products", NewProduct("SEC-OLD"))).StatusCode);
+        (await CreateClient(expired).PostAsJsonAsync("/api/admin/products", NewProduct("SEC-OLD"))).StatusCode);
 }"""
 
 STAGES.append({
@@ -3141,17 +3146,17 @@ STAGES.append({
      "<p><code class='i'>POST /api/auth/dev-token</code> با هدر <code class='i'>X-Dev-Key</code> توکن می‌دهد. برای آموزش و تست لازم است، ولی در تولید یعنی «هر کسی می‌تواند Admin شود». به همین دلیل سیم‌کشی‌اش مشروط به <code class='i'>IsDevelopment()</code> است و کلیدش در <code class='i'>appsettings.Development.json</code> می‌نشیند، نه در کد. در تولید، IdP واقعی جای <code class='i'>JwtTokenService</code> را می‌گیرد.</p>")
   ),
   ("endpoints", "🚏", "پایانه‌های مدیریتی", "مسیر، متد و کد وضعیت",
-   "<p>خواندن عمومی می‌ماند، نوشتن محدود به نقش مدیر می‌شود. دو انتخاب طراحی که ارزش توضیح دارند: <code class='i'>PATCH</code> به‌جای <code class='i'>PUT</code>، و <code class='i'>POST …/deactivate</code> به‌جای <code class='i'>PATCH { isActive }</code>.</p>"
+   "<p>خواندن عمومی می‌ماند، نوشتن محدود به نقش مدیر می‌شود — و از نسخه‌ی بازبینی‌شده، مسیرها هم جدا شده‌اند: <code class='i'>/api/products</code> برای خواندن، <code class='i'>/api/admin/products</code> برای نوشتن. سه انتخاب طراحی که ارزش توضیح دارند: مسیر جدا (مرز امنیتی از URL خوانا می‌شود)، <code class='i'>PATCH</code> به‌جای <code class='i'>PUT</code>، و <code class='i'>POST …/deactivate</code> به‌جای <code class='i'>PATCH { isActive }</code>.</p>"
    + table(["متد و مسیر", "دسترسی", "موفق", "خطا"], [
       ["<code>GET /api/products</code>", "عمومی", "۲۰۰", "—"],
       ["<code>GET /api/products/{id}</code>", "عمومی", "۲۰۰", "۴۰۴"],
       ["<code>GET /api/products/{id}/stock</code>", "عمومی", "۲۰۰", "—"],
-      ["<code>GET /api/products/manage</code>", "Admin", "۲۰۰", "۴۰۱/۴۰۳"],
-      ["<code>POST /api/products</code>", "Admin", "۲۰۱ + Location", "۴۰۰، ۴۰۹"],
-      ["<code>PATCH /api/products/{id}</code>", "Admin", "۲۰۴", "۴۰۰، ۴۰۴، ۴۰۹"],
-      ["<code>POST /api/products/{id}/restock</code>", "Admin", "۲۰۰", "۴۰۰، ۴۰۴، ۴۰۹"],
-      ["<code>POST /api/products/{id}/deactivate</code>", "Admin", "۲۰۴", "۴۰۴"],
-      ["<code>POST /api/products/{id}/activate</code>", "Admin", "۲۰۴", "۴۰۴"]
+      ["<code>GET /api/admin/products</code>", "Admin", "۲۰۰", "۴۰۱/۴۰۳"],
+      ["<code>GET /api/admin/products/{id}</code>", "Admin", "۲۰۰", "۴۰۱/۴۰۳، ۴۰۴"],
+      ["<code>POST /api/admin/products</code>", "Admin", "۲۰۱ + Location", "۴۰۰، ۴۰۹"],
+      ["<code>PATCH /api/admin/products/{id}</code>", "Admin", "۲۰۴", "۴۰۰، ۴۰۴، ۴۰۹"],
+      ["<code>POST /api/admin/products/{id}/restock</code>", "Admin", "۲۰۰", "۴۰۰، ۴۰۴، ۴۰۹"],
+      ["<code>POST /api/admin/products/{id}/deactivate</code>", "Admin", "۲۰۴", "۴۰۴"],
      ])
    + callout("good", "چرا گذار، نه پرچم؟",
      "<p><code class='i'>isActive: false</code> یک پرچم است؛ <code class='i'>deactivate</code> یک قصد کسب‌وکار با مجوز، پیامد و رویداد جداگانه. همان درس مرحله ۰۳ درباره‌ی وضعیت سفارش، این‌بار روی کالا.</p>")
@@ -3209,7 +3214,9 @@ STAGES.append({
 ├─ src/AftabShop.Api/
 │  ├─ Auth/JwtOptions.cs · JwtTokenService.cs · AuthEndpoints.cs
 │  ├─ Contracts/CatalogContracts.cs        ← DTOهای HTTP
-│  ├─ Endpoints/CatalogEndpoints.cs        ← ۹ پایانه (۳ عمومی + ۶ مدیریتی)
+│  ├─ Endpoints/CatalogEndpoints.cs        ← ۳ پایانه‌ی خواندن عمومی
+│  ├─ Endpoints/ProductAdminEndpoints.cs   ← ۷ پایانه‌ی مدیریتی (/api/admin/products)
+│  ├─ Auth/AuthorizationPolicies.cs        ← نام سیاست‌ها در یک ثابت
 │  ├─ Http/ResultHttpExtensions.cs         ← میان‌بر ToProblem
 │  └─ Program.cs                           ← AddJwtBearer + سیاست Admin
 ├─ tests/AftabShop.Catalog.Tests/
@@ -3222,12 +3229,12 @@ STAGES.append({
 └─ docs/10-catalog-management.md           ← همان مستند، نسخه‌ی متنی""",
  "checks": [
   "<code class='i'>dotnet test</code> → ۱۳۵ تست سبز (۴۵ دامنه، ۱۸ اپلیکیشن، ۱۴ زیرساخت، ۳۴ کاتالوگ، ۸ معماری، ۱۶ API).",
-  "<code class='i'>POST /api/products</code> بدون توکن → ۴۰۱؛ با نقش <code class='i'>Customer</code> → ۴۰۳؛ با <code class='i'>Admin</code> → ۲۰۱.",
+  "<code class='i'>POST /api/admin/products</code> بدون توکن → ۴۰۱؛ با نقش <code class='i'>Customer</code> → ۴۰۳؛ با <code class='i'>Admin</code> → ۲۰۱.",
   "کد کالای تکراری → ۴۰۹ با <code class='i'>code = product.sku_exists</code>.",
   "شارژ انبار بیش از سقف → ۴۰۹ با <code class='i'>code = stock.overflow</code> (نه ۵۰۰).",
   "تغییر واحد پول → ۴۰۹ با <code class='i'>code = product.currency_immutable</code>.",
   "پنج فرمان مدیریتی روی کالای ناموجود → ۴۰۴ با <code class='i'>code = product.not_found</code>.",
-  "خروج از فروش: حذف از فهرست عمومی، ماندن در <code class='i'>GET /api/products/manage</code>؛ بازگشت، آن را برمی‌گرداند.",
+  "خروج از فروش: حذف از فهرست عمومی، ماندن در <code class='i'>GET /api/admin/products</code>؛ بازگشت، آن را برمی‌گرداند.",
   "رویدادهای <code class='i'>ProductRegistered</code> و <code class='i'>ProductDeactivated</code> پس از ذخیره منتشر و سپس پاک می‌شوند.",
   "بیلد بدون هشدار (<code class='i'>0 Warning(s)</code>)؛ آسیب‌پذیری گذرای <code class='i'>Microsoft.Bcl.Cryptography</code> با پین صریح بسته شد.",
   "تگ <code class='i'>stage-10</code> روی همین وضعیت."

@@ -38,18 +38,22 @@ dotnet run --project src/AftabShop.Api   # از مرحله ۰۵ به بعد
 
 | مرحله | نام مرحله | تمرکز | خروجی قابل لمس |
 |---|---|---|---|
-| **۰۱** | `domain-core` | هسته‌ی دامنه، Building Blocks، Aggregate سفارش | کتابخانه‌ی دامنه + ۳۰ تست واحد، بدون هیچ وابستگی بیرونی |
-| **۰۲** | `rich-domain-model` | مدل غنی: مشخصه‌ها، سرویس دامنه، سیاست تخفیف، کارخانه | قواعد قیمت‌گذاری و تخفیف درون دامنه |
-| **۰۳** | `application-layer` | موارد استفاده (Use Case)، پورت‌ها، Result | لایه‌ی اپلیکیشن مستقل از فریم‌ورک |
-| **۰۴** | `persistence-efcore` | EF Core 10، نگاشت اشیاء ارزشی، Unit of Work، Migration | پایگاه‌داده SQLite + انتشار خودکار رویدادها |
-| **۰۵** | `web-api` | Minimal API در .NET 10، OpenAPI، ProblemDetails | API اجراشدنی با نگاشت خطای دامنه به HTTP |
-| **۰۶** | `cqrs-pipeline` | CQRS، Dispatcher سبک، Pipeline Behaviors، Read Model | جداسازی مسیر نوشتن/خواندن + اعتبارسنجی و لاگ لایه‌ای |
-| **۰۷** | `outbox-integration-events` | رویداد دامنه → رویداد یکپارچه‌سازی، Outbox، پردازشگر پس‌زمینه | انتشار قابل‌اعتماد رویدادها (At-least-once) |
-| **۰۸** | `bounded-contexts-acl` | جداسازی دو Bounded Context، لایه‌ی مبدل (ACL)، ماژولار مونولیت | کاتالوگ و سفارش به‌صورت ماژول‌های مستقل |
-| **۰۹** | `testing-and-delivery` | استراتژی تست، تست معماری، Docker، CI | پروژه‌ی نهایی + استقرار |
-| **۱۰** | `catalog-management` | مدیریت محصولات (۶ فرمان)، مخزن و واحد کار کاتالوگ، **JWT + سیاست نقش Admin** | کاتالوگ نوشتنی با ۹ پایانه و مرز امنیتی |
+| **۰۱** | [`domain-core`](docs/01-domain-core.md) | هسته‌ی دامنه، Building Blocks، Aggregate سفارش | کتابخانه‌ی دامنه + ۳۰ تست واحد، بدون هیچ وابستگی بیرونی |
+| **۰۲** | [`rich-domain-model`](docs/02-rich-domain-model.md) | مدل غنی: مشخصه‌ها، سرویس دامنه، سیاست تخفیف، کارخانه | قواعد قیمت‌گذاری و تخفیف درون دامنه |
+| **۰۳** | [`application-layer`](docs/03-application-layer.md) | موارد استفاده (Use Case)، پورت‌ها، Result | لایه‌ی اپلیکیشن مستقل از فریم‌ورک |
+| **۰۴** | [`persistence-efcore`](docs/04-persistence-efcore.md) | EF Core 10، نگاشت اشیاء ارزشی، Unit of Work، Migration | پایگاه‌داده SQLite + انتشار خودکار رویدادها |
+| **۰۵** | [`web-api`](docs/05-web-api.md) | Minimal API در .NET 10، OpenAPI، ProblemDetails | API اجراشدنی با نگاشت خطای دامنه به HTTP |
+| **۰۶** | [`cqrs-pipeline`](docs/06-cqrs-pipeline.md) | CQRS، Dispatcher سبک، Pipeline Behaviors، Read Model | جداسازی مسیر نوشتن/خواندن + اعتبارسنجی و لاگ لایه‌ای |
+| **۰۷** | [`outbox-integration-events`](docs/07-outbox-integration-events.md) | رویداد دامنه → رویداد یکپارچه‌سازی، Outbox، پردازشگر پس‌زمینه | انتشار قابل‌اعتماد رویدادها (At-least-once) |
+| **۰۸** | [`bounded-contexts-acl`](docs/08-bounded-contexts-acl.md) | جداسازی دو Bounded Context، لایه‌ی مبدل (ACL)، ماژولار مونولیت | کاتالوگ و سفارش به‌صورت ماژول‌های مستقل |
+| **۰۹** | [`testing-and-delivery`](docs/09-testing-and-delivery.md) | استراتژی تست، تست معماری، Docker، CI | پروژه‌ی نهایی + استقرار |
+| **۱۰** | [`catalog-management`](docs/10-catalog-management.md) | مدیریت محصولات (۷ فرمان)، مخزن و واحد کار کاتالوگ، **JWT + سیاست نقش Admin** | کاتالوگ نوشتنی با ۱۰ پایانه (۳ عمومی + ۷ مدیریتی) و مرز امنیتی |
 
 **وضعیت:** همه‌ی ۱۰ مرحله ساخته، اجرا و تست شده‌اند — **۱۳۵ تست، همه سبز** (روی .NET 10.0.405).
+
+> 🔎 **از کجا شروع کنم؟** هر مرحله سه نمای دارد: کد در `stages/NN-<name>/`، مستند متنی در `docs/NN-<name>.md`
+> (روی GitHub همین باز می‌شود)، و مرجع HTML آفلاین در `docs/html/NN-<name>.html` (فایل مستقل؛ برای دیدن، دانلود و در مرورگر باز کنید).
+> نام هر مرحله در جدول بالا، لینک مستقیم به مستند همان مرحله است.
 
 هر مرحله در `stages/NN-<name>/` قرار دارد و دو مستند دارد:
 `docs/NN-<name>.md` (متنی) و `docs/html/NN-<name>.html` (مرجع HTML مستقل و آفلاین).
@@ -164,14 +168,14 @@ curl -X POST http://localhost:5080/api/orders -H 'Content-Type: application/json
 # سپس: خط افزودن کالا، ثبت سفارش، و دیدن کاهش موجودی در /api/products/{id}/stock
 ```
 
-مدیریت محصولات (مرحله ۱۰) نیاز به توکن مدیر دارد — خواندن عمومی است، نوشتن نه:
+مدیریت محصولات (مرحله ۱۰) زیر `/api/admin/products` است و توکن مدیر می‌خواهد — خواندن عمومی است، نوشتن نه:
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:5080/api/auth/dev-token \
   -H 'Content-Type: application/json' -H 'X-Dev-Key: aftabshop-dev-key' \
   -d '{"username":"mojtaba","role":"Admin"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])')
 
-curl -X POST http://localhost:5080/api/products -H "Authorization: Bearer $TOKEN" \
+curl -X POST http://localhost:5080/api/admin/products -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"sku":"ABK-2048","title":"کتاب تازه","priceAmount":390000,"currencyCode":"IRR","initialStock":10}'
 ```

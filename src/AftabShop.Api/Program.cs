@@ -100,7 +100,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization(options =>
 {
     // سیاست «Admin» تنها جای تصمیم درباره‌ی دسترسی است؛ پایانه‌ها فقط به آن ارجاع می‌دهند.
-    options.AddPolicy(CatalogEndpoints.AdminPolicy, policy => policy.RequireRole("Admin"));
+    options.AddPolicy(AuthorizationPolicies.Admin, policy => policy.RequireRole("Admin"));
 });
 
 var app = builder.Build();

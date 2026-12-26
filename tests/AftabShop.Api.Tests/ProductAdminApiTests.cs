@@ -50,7 +50,7 @@ public class ProductAdminApiTests(ApiFactory factory)
     {
         var client = CreateClient(token: null);
 
-        var response = await client.PostAsJsonAsync("/api/products", NewProduct($"SEC-{Guid.NewGuid():N}"[..12]));
+        var response = await client.PostAsJsonAsync("/api/admin/products", NewProduct($"SEC-{Guid.NewGuid():N}"[..12]));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -60,7 +60,7 @@ public class ProductAdminApiTests(ApiFactory factory)
     {
         var client = CreateClient(await GetTokenAsync(role: "Customer", username: "sara"));
 
-        var response = await client.PostAsJsonAsync("/api/products", NewProduct($"SEC-{Guid.NewGuid():N}"[..12]));
+        var response = await client.PostAsJsonAsync("/api/admin/products", NewProduct($"SEC-{Guid.NewGuid():N}"[..12]));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -74,7 +74,7 @@ public class ProductAdminApiTests(ApiFactory factory)
 
         var client = CreateClient(forged);
 
-        var response = await client.PostAsJsonAsync("/api/products", NewProduct($"SEC-{Guid.NewGuid():N}"[..12]));
+        var response = await client.PostAsJsonAsync("/api/admin/products", NewProduct($"SEC-{Guid.NewGuid():N}"[..12]));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -87,7 +87,7 @@ public class ProductAdminApiTests(ApiFactory factory)
 
         var client = CreateClient(expired);
 
-        var response = await client.PostAsJsonAsync("/api/products", NewProduct($"SEC-{Guid.NewGuid():N}"[..12]));
+        var response = await client.PostAsJsonAsync("/api/admin/products", NewProduct($"SEC-{Guid.NewGuid():N}"[..12]));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -111,48 +111,48 @@ public class ProductAdminApiTests(ApiFactory factory)
         var sku = $"MNG-{Guid.NewGuid():N}"[..12];
 
         // ۱) ثبت
-        var created = await client.PostAsJsonAsync("/api/products", NewProduct(sku, price: 120_000m, stock: 4));
+        var created = await client.PostAsJsonAsync("/api/admin/products", NewProduct(sku, price: 120_000m, stock: 4));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
 
         var productId = (await created.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("productId").GetGuid();
-        Assert.Equal($"/api/products/{productId}", created.Headers.Location?.ToString());
+        Assert.Equal($"/api/admin/products/{productId}", created.Headers.Location?.ToString());
 
 
         // ۲) خواندن عمومی
-        var details = await client.GetFromJsonAsync<JsonElement>($"/api/products/{productId}", Json);
+        var details = await client.GetFromJsonAsync<JsonElement>($"/api/admin/products/{productId}", Json);
         Assert.Equal(sku.ToUpperInvariant(), details.GetProperty("sku").GetString());   // کد کالا نرمال‌سازی می‌شود
         Assert.Equal(4, details.GetProperty("availableStock").GetInt32());
 
         // ۳) ویرایش عنوان و قیمت با یک PATCH
         var updated = await client.PatchAsJsonAsync(
-            $"/api/products/{productId}",
+            $"/api/admin/products/{productId}",
             new { title = "کتاب مدیریت — ویرایش دوم", priceAmount = 150_000m, currencyCode = "IRR" });
         Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
 
-        var afterUpdate = await client.GetFromJsonAsync<JsonElement>($"/api/products/{productId}", Json);
+        var afterUpdate = await client.GetFromJsonAsync<JsonElement>($"/api/admin/products/{productId}", Json);
         Assert.Equal("کتاب مدیریت — ویرایش دوم", afterUpdate.GetProperty("title").GetString());
         Assert.Equal(150_000m, afterUpdate.GetProperty("priceAmount").GetDecimal());
 
         // ۴) شارژ انبار
-        var restocked = await client.PostAsJsonAsync($"/api/products/{productId}/restock", new { quantity = 6 });
+        var restocked = await client.PostAsJsonAsync($"/api/admin/products/{productId}/restock", new { quantity = 6 });
         Assert.Equal(HttpStatusCode.OK, restocked.StatusCode);
         Assert.Equal(10, (await restocked.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("availableStock").GetInt32());
 
         // ۵) خروج از فروش: از فهرست عمومی حذف، در فهرست مدیریت می‌ماند
-        var deactivated = await client.PostAsync($"/api/products/{productId}/deactivate", content: null);
+        var deactivated = await client.PostAsync($"/api/admin/products/{productId}/deactivate", content: null);
         Assert.Equal(HttpStatusCode.NoContent, deactivated.StatusCode);
 
         var publicList = await client.GetFromJsonAsync<JsonElement>("/api/products", Json);
         Assert.DoesNotContain(publicList.EnumerateArray(), row => row.GetProperty("productId").GetGuid() == productId);
 
-        var managed = await client.GetFromJsonAsync<JsonElement>("/api/products/manage", Json);
+        var managed = await client.GetFromJsonAsync<JsonElement>("/api/admin/products", Json);
         Assert.Contains(managed.EnumerateArray(), row => row.GetProperty("productId").GetGuid() == productId);
 
         // ۶) بازگشت به فروش
-        var activated = await client.PostAsync($"/api/products/{productId}/activate", content: null);
+        var activated = await client.PostAsync($"/api/admin/products/{productId}/activate", content: null);
         Assert.Equal(HttpStatusCode.NoContent, activated.StatusCode);
 
-        var afterActivate = await client.GetFromJsonAsync<JsonElement>($"/api/products/{productId}", Json);
+        var afterActivate = await client.GetFromJsonAsync<JsonElement>($"/api/admin/products/{productId}", Json);
         Assert.True(afterActivate.GetProperty("isActive").GetBoolean());
     }
 
@@ -164,9 +164,9 @@ public class ProductAdminApiTests(ApiFactory factory)
         var client = CreateClient(await GetTokenAsync());
         var sku = $"DUP-{Guid.NewGuid():N}"[..12];
 
-        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/products", NewProduct(sku))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/admin/products", NewProduct(sku))).StatusCode);
 
-        var duplicate = await client.PostAsJsonAsync("/api/products", NewProduct(sku));
+        var duplicate = await client.PostAsJsonAsync("/api/admin/products", NewProduct(sku));
 
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
         var problem = await duplicate.Content.ReadFromJsonAsync<JsonElement>(Json);
@@ -179,7 +179,7 @@ public class ProductAdminApiTests(ApiFactory factory)
         var client = CreateClient(await GetTokenAsync());
 
         var response = await client.PostAsJsonAsync(
-            "/api/products",
+            "/api/admin/products",
             new { sku = "BAD-1", title = "کتاب", priceAmount = -5m, currencyCode = "IRR", initialStock = 1 });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -191,10 +191,10 @@ public class ProductAdminApiTests(ApiFactory factory)
     public async Task ویرایش_بدون_هیچ_فیلدی_۴۰۰_می_دهد()
     {
         var client = CreateClient(await GetTokenAsync());
-        var created = await client.PostAsJsonAsync("/api/products", NewProduct($"EMP-{Guid.NewGuid():N}"[..12]));
+        var created = await client.PostAsJsonAsync("/api/admin/products", NewProduct($"EMP-{Guid.NewGuid():N}"[..12]));
         var productId = (await created.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("productId").GetGuid();
 
-        var response = await client.PatchAsJsonAsync($"/api/products/{productId}", new { title = (string?)null });
+        var response = await client.PatchAsJsonAsync($"/api/admin/products/{productId}", new { title = (string?)null });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Json);
@@ -207,7 +207,7 @@ public class ProductAdminApiTests(ApiFactory factory)
         var client = CreateClient(await GetTokenAsync());
         var missing = Guid.CreateVersion7();
 
-        var notFound = await client.PostAsync($"/api/products/{missing}/deactivate", content: null);
+        var notFound = await client.PostAsync($"/api/admin/products/{missing}/deactivate", content: null);
 
         Assert.Equal(HttpStatusCode.NotFound, notFound.StatusCode);
         var problem = await notFound.Content.ReadFromJsonAsync<JsonElement>(Json);

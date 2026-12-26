@@ -262,13 +262,16 @@ app.UseAuthorization();
 پایانه‌ها چیزی از «چه کسی مجاز است» نمی‌دانند؛ فقط به سیاست ارجاع می‌دهند:
 
 ```csharp
-var management = app.MapGroup("/api/products")
+var admin = app.MapGroup("/api/admin/products")
     .WithTags("مدیریت کاتالوگ")
-    .RequireAuthorization(AdminPolicy);   // "Admin"
+    .RequireAuthorization(AuthorizationPolicies.Admin);   // "Admin"
 ```
 
-فایده: فردا اگر قاعده عوض شد (مثلاً «Admin یا نقش CatalogManager»)، **یک خط** در `AddAuthorization` تغییر می‌کند،
-نه هفت پایانه.
+دو جداسازی، دو فایده‌ی متفاوت:
+- **سیاست جدا** (`AuthorizationPolicies.Admin`): فردا اگر قاعده عوض شد («Admin یا CatalogManager»)، **یک خط** در
+  `AddAuthorization` تغییر می‌کند، نه هشت پایانه.
+- **مسیر جدا** (`/api/admin/products`): مرز امنیتی از روی URL خوانا می‌شود؛ لازم نیست برای فهمیدن
+  «چه چیزی محافظت‌شده است» کد را باز کنید. نام سیاست هم در یک ثابت است تا تایپوی رشته‌ای به ۴۰۳ مرموز تبدیل نشود.
 
 ### پایانه‌ی توکن توسعه — و چرا خطرناک است
 
@@ -293,12 +296,17 @@ if (endpointType == typeof(AuthEndpoints) && !app.Environment.IsDevelopment())
 | `GET /api/products` | عمومی | فهرست کالاهای فعال | ۲۰۰ | — |
 | `GET /api/products/{id}` | عمومی | جزئیات کالا | ۲۰۰ | ۴۰۴ |
 | `GET /api/products/{id}/stock` | عمومی | موجودی | ۲۰۰ | — |
-| `GET /api/products/manage` | **Admin** | فهرست کامل (شامل خارج‌شده‌ها) | ۲۰۰ | ۴۰۱/۴۰۳ |
-| `POST /api/products` | **Admin** | ثبت کالا | ۲۰۱ + `Location` | ۴۰۰، ۴۰۹ |
-| `PATCH /api/products/{id}` | **Admin** | تغییر عنوان و/یا قیمت | ۲۰۴ | ۴۰۰، ۴۰۴، ۴۰۹ |
-| `POST /api/products/{id}/restock` | **Admin** | شارژ انبار | ۲۰۰ (موجودی جدید) | ۴۰۰، ۴۰۴، ۴۰۹ |
-| `POST /api/products/{id}/deactivate` | **Admin** | خروج از فروش | ۲۰۴ | ۴۰۴ |
-| `POST /api/products/{id}/activate` | **Admin** | بازگشت به فروش | ۲۰۴ | ۴۰۴ |
+| `GET /api/admin/products` | **Admin** | فهرست کامل (شامل خارج‌شده‌ها) | ۲۰۰ | ۴۰۱/۴۰۳ |
+| `GET /api/admin/products/{id}` | **Admin** | جزئیات کالا برای صفحه‌ی مدیریت | ۲۰۰ | ۴۰۱/۴۰۳، ۴۰۴ |
+| `POST /api/admin/products` | **Admin** | ثبت کالا | ۲۰۱ + `Location` | ۴۰۰، ۴۰۹ |
+| `PATCH /api/admin/products/{id}` | **Admin** | تغییر عنوان و/یا قیمت | ۲۰۴ | ۴۰۰، ۴۰۴، ۴۰۹ |
+| `POST /api/admin/products/{id}/restock` | **Admin** | شارژ انبار | ۲۰۰ (موجودی جدید) | ۴۰۰، ۴۰۴، ۴۰۹ |
+| `POST /api/admin/products/{id}/deactivate` | **Admin** | خروج از فروش | ۲۰۴ | ۴۰۴ |
+| `POST /api/admin/products/{id}/activate` | **Admin** | بازگشت به فروش | ۲۰۴ | ۴۰۴ |
+
+> **بازبینی طراحی:** در نسخه‌ی اول این مرحله، پایانه‌های نوشتن هم زیر `/api/products` بودند و فقط با سیاست
+> از خواندن جدا می‌شدند. در بازبینی، مسیر `/api/admin/products` انتخاب شد: دو گروه مسیر جدا،
+> در دو فایل جدا (`CatalogEndpoints.cs` برای خواندن، `ProductAdminEndpoints.cs` برای نوشتن).
 
 دو انتخاب طراحی که ارزش توضیح دارند:
 
@@ -325,7 +333,7 @@ TOKEN=$(curl -s -X POST http://localhost:5080/api/auth/dev-token \
   -H 'Content-Type: application/json' -H 'X-Dev-Key: aftabshop-dev-key' \
   -d '{"username":"mojtaba","role":"Admin"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])')
 
-curl -X POST http://localhost:5080/api/products -H "Authorization: Bearer $TOKEN" \
+curl -X POST http://localhost:5080/api/admin/products -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"sku":"ABK-2048","title":"کتاب تازه","priceAmount":390000,"currencyCode":"IRR","initialStock":10}'
 ```
@@ -384,7 +392,7 @@ public async Task رویدادهای_دامنه_پس_از_ذخیره_منتشر_
 
 | تست | انتظار |
 |---|---|
-| `POST /api/products` بدون توکن | ۴۰۱ |
+| `POST /api/admin/products` بدون توکن | ۴۰۱ |
 | توکن با نقش `Customer` | ۴۰۳ |
 | توکن با امضای جعلی | ۴۰۱ |
 | توکن منقضی (ساخته‌شده در تست) | ۴۰۱ |
@@ -421,7 +429,7 @@ public sealed class ApiCollection : ICollectionFixture<ApiFactory> { public cons
 
 ```csharp
 var sku = $"ABK-{Interlocked.Increment(ref _skuSequence)}";     // قالب ABK-#### (قاعده‌ی دامنه‌ی سفارش)
-var created = await admin.PostAsJsonAsync("/api/products", new { sku, title = "کتاب تست موجودی",
+var created = await admin.PostAsJsonAsync("/api/admin/products", new { sku, title = "کتاب تست موجودی",
     priceAmount = 450_000m, currencyCode = "IRR", initialStock = 10 });
 ```
 
@@ -457,12 +465,12 @@ var created = await admin.PostAsJsonAsync("/api/products", new { sku, title = "�
 
 - [x] `dotnet test` → **۱۳۵ تست سبز** در ۶ پروژه (کاتالوگ ۳۴، API ۱۶).
 - [x] `GET /api/products` بدون توکن کار می‌کند (خواندن عمومی).
-- [x] `POST /api/products` بدون توکن → ۴۰۱؛ با نقش `Customer` → ۴۰۳؛ با `Admin` → ۲۰۱.
+- [x] `POST /api/admin/products` بدون توکن → ۴۰۱؛ با نقش `Customer` → ۴۰۳؛ با `Admin` → ۲۰۱.
 - [x] کد کالای تکراری → ۴۰۹ با `code = product.sku_exists`.
 - [x] شارژ انبار بیش از سقف → ۴۰۹ با `code = stock.overflow` (نه ۵۰۰).
 - [x] تغییر واحد پول → ۴۰۹ با `code = product.currency_immutable`.
 - [x] عملیات روی کالای ناموجود → ۴۰۴ برای همه‌ی پنج فرمان.
-- [x] خروج از فروش: کالا از فهرست عمومی حذف و در `GET /api/products/manage` می‌ماند؛ بازگشت، آن را برمی‌گرداند.
+- [x] خروج از فروش: کالا از فهرست عمومی حذف و در `GET /api/admin/products` می‌ماند؛ بازگشت، آن را برمی‌گرداند.
 - [x] رویدادهای `ProductRegistered` و `ProductDeactivated` پس از ذخیره منتشر و سپس پاک می‌شوند.
 - [x] بیلد بدون هشدار (`0 Warning(s)`) — آسیب‌پذیری گذرای `Microsoft.Bcl.Cryptography` با پین صریح بسته شد.
 - [x] تگ `stage-10` روی همین وضعیت.

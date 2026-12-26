@@ -13,7 +13,8 @@
   (طول کد کالا، سقف انبار، واحد پول تغییرناپذیر)، رویدادهای `ProductRegistered` و `ProductDeactivated`.
 - **فرمان‌های مدیریتی:** ثبت کالا، تغییر قیمت، تغییر عنوان، شارژ انبار، خروج از فروش، بازگشت به فروش —
   هر کدام یک Command با اعتبارسنج، هندلر و کد خطای ماشین‌خوان.
-- **پایانه‌های مدیریتی** زیر `/api/products` با **احراز هویت JWT و سیاست نقش `Admin`**
+- **پایانه‌های مدیریتی** زیر `/api/admin/products` با **احراز هویت JWT و سیاست نقش `Admin`**
+  (خواندن عمومی: `/api/products`)
   (بدون توکن ۴۰۱، با نقش غیرمدیر ۴۰۳).
 - **۲۷ تست تازه** (۱۴ → ۳۴ تست کاتالوگ، ۶ → ۱۶ تست API): از دامنه تا مرز امنیتی HTTP.
 
@@ -39,7 +40,7 @@ curl -X POST http://localhost:5080/api/auth/dev-token \
 سپس توکن را در هدر بفرستید:
 
 ```bash
-curl -X POST http://localhost:5080/api/products \
+curl -X POST http://localhost:5080/api/admin/products \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"sku":"ABK-2048","title":"کتاب تازه","priceAmount":390000,"currencyCode":"IRR","initialStock":10}'
 ```
